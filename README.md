@@ -268,8 +268,11 @@ python prototype/phaselock_proto.py
 
 ## Licencia
 
-FIR es **código abierto para la comunidad**: puedes leerlo, aprender de él, modificarlo, usarlo en tus canciones (también en las que vendas) y compartir tus cambios. Lo que **no** puedes es tomar este código, o una versión modificada, y convertirlo en un producto o servicio comercial.
+Copyright (C) 2026 andrulas7000. FIR es software libre bajo la [GNU General Public License v3.0](LICENSE).
 
-Formalmente se publica bajo la [PolyForm Noncommercial 1.0.0](LICENSE.md), más un permiso adicional (al principio de LICENSE.md): puedes usar FIR como herramienta para crear audio con cualquier fin, también comercial. Lo que limita la licencia es el software, no la música que hagas con él. Para un uso comercial del código, abre un issue y lo hablamos.
+En la práctica:
+- **Puedes** usar FIR para lo que quieras, incluida música que vendas. La música que hagas con él es tuya; la licencia no le afecta.
+- **Puedes** estudiar el código, modificarlo y compartirlo.
+- **Si distribuyes** FIR o cualquier programa que use su código, modificado o no, gratis o de pago, tienes que publicar el código fuente completo bajo la misma GPLv3 y mantener este aviso de copyright. Nadie puede meter este código en un producto cerrado.
 
-FIR usa [JUCE](https://juce.com), que tiene su propia licencia (AGPLv3 o comercial, con un plan gratuito). La AGPLv3 no admite restricciones como "no comercial". Por eso, quien distribuya binarios de FIR debe hacerlo con una licencia de JUCE comercial o gratuita, no con la AGPL.
+FIR usa [JUCE](https://juce.com) bajo su licencia AGPLv3, que es compatible con la GPLv3. Al combinarlos, los binarios distribuidos quedan además sujetos a la AGPLv3. Si alguien prefiere no hacerlo, necesita una licencia comercial de JUCE.

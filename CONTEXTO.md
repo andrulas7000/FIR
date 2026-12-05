@@ -31,7 +31,7 @@ Le pone a su plugin hijo un filtro FIR delante para anular la distorsión de fas
   - `Display`: onda, fase o group delay.
   - Overlays `Browser` y `Macros`.
   - Los literales con acentos llevan `_u`.
-- [LICENSE.md](LICENSE.md): PolyForm Noncommercial 1.0.0 más un permiso para usar FIR como herramienta en audio comercial. El repo es público: nada de datos personales ni rutas locales. JUCE tiene que usarse con su licencia comercial o gratuita, no con la AGPL.
+- [LICENSE](LICENSE): GPLv3 (texto oficial de gnu.org, sin tocar), compatible con JUCE bajo AGPLv3. El repo es público: nada de datos personales ni rutas locales.
 - [scanner/Scanner.cpp](scanner/Scanner.cpp): ejecutable que escanea un archivo y escribe XML.
 - [tests/real_test.cpp](tests/real_test.cpp): `phaselock_real`, el mismo `Worker` probado contra plugins reales.
 
