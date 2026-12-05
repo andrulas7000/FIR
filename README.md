@@ -10,17 +10,21 @@ FIR es un plugin contenedor (VST3 y AU). Carga otro plugin, mide su respuesta al
 
 ## Uso
 
-1. Pulsa **Escanear…** y luego **Opciones → escanear**. Cada archivo se escanea en un proceso aparte, `FIRScanner`, así que un plugin que crashee no tumba el DAW.
+1. Pulsa **Elegir plugin…** y luego **Escanear…** → **Opciones → escanear**. Cada archivo se escanea en un proceso aparte, `FIRScanner`, así que un plugin que crashee no tumba el DAW.
+
+   ![Navegador de plugins](docs/browser.png)
 2. Busca un plugin y cárgalo con doble clic.
 3. Elige el parámetro de **mix**:
    - auto: lo busca por nombre (dry/wet, mix, wet, blend, amount, depth);
    - uno concreto;
    - "ya está a 0", si lo pusiste a 0 a mano.
 4. Elige el método de medida, **Barrido log** o **Dirac**, y pulsa **Learn**. La medida se hace en una segunda instancia del plugin, con su mismo estado, en un hilo aparte, así que el audio no se corta.
-5. Elige el modo y la longitud del FIR. La pestaña **Verificación** muestra:
-   - la onda cuadrada original, la del plugin solo y la corregida, cada una con su pico, RMS, crest factor y null;
-   - la fase en exceso y el group delay del plugin y de la cadena corregida;
-   - en rojo, la zona donde actúa la regularización del modo C.
+5. Elige el modo y la longitud del FIR en la franja inferior. La pantalla central tiene tres vistas:
+   - **Onda:** la cuadrada original (gris), la del plugin solo (naranja) y la corregida (cian). Arriba a la derecha, el crest factor y el null de cada una.
+   - **Fase:** la fase en exceso del plugin y de la cadena corregida.
+   - **Retardo de grupo:** el group delay de ambos.
+
+   En las dos últimas vistas, la zona sombreada es donde actúa la regularización del modo C. La píldora de estado de la barra superior (OK, no lineal, fuga, re-learn) muestra el detalle al pasar el ratón.
 
 ### Modos
 
@@ -38,15 +42,15 @@ Detalles del diseño:
 
 ![kHs 3-Band EQ corregido con el modo C](docs/eq-modo-c.png)
 
-*kHs 3-Band EQ con +4.8 / 0 / −4.8 dB y el modo C, con el máximo boost en 3 dB. Por encima de unos 2 kHz el EQ recorta 4.8 dB, más de lo que el filtro puede compensar. Esa zona sale sombreada en rojo y la cuadrada conserva un poco de redondeo (crest 0.19 dB). Con el máximo en 6 dB la corrección es completa (crest 0.00, null −67 dB).*
+*Vista de fase: kHs 3-Band EQ con +4.8 / 0 / −4.8 dB y el modo C, con el máximo boost en 3 dB. La fase en exceso del plugin (naranja) llega a −22°; la de la cadena corregida (cian) es plana. Por encima de unos 2 kHz el EQ recorta 4.8 dB, más de lo que el filtro puede compensar con 3 dB. Esa zona sale sombreada y la cuadrada conserva un poco de redondeo (crest 0.19 dB). Con el máximo en 6 dB la corrección es completa (crest 0.00, null −67 dB).*
 
 ### Otros controles
 
 - **Ganancia:** se mide pasando ruido rosa y una cuadrada de 100 Hz por toda la cadena. Se iguala por RMS (por defecto), pico o LUFS. El **ajuste fino** suma ±12 dB.
 - **A/B "plugin solo":** cambia a solo plugin con nivel igualado y la misma latencia.
-- **Macros:** 8 parámetros automatizables. A cada uno se le asigna un parámetro del hijo en la pestaña Macros.
+- **Macros:** 8 parámetros automatizables. A cada uno se le asigna un parámetro del hijo en el panel **Macros**, que se abre con el botón de la esquina inferior derecha.
 
-![Pestaña Macros](docs/macros.png)
+![Panel de macros](docs/macros.png)
 
 ### Avisos
 
@@ -97,3 +101,9 @@ Herramientas:
 - Un plugin con el mix a 0 que no sea lineal o varíe en el tiempo (saturación, modulación, ruido) no se puede corregir con un filtro; FIR avisa.
 - AU solo se compila y se prueba en macOS. Hasta ahora solo se ha compilado y probado en Windows (VST3).
 - El A/B y los cambios de FIR pueden dar un clic al conmutar.
+
+## Licencia
+
+[PolyForm Noncommercial 1.0.0](LICENSE.md). Puedes usar, estudiar, modificar y compartir el código para cualquier fin **no comercial**: uso personal, investigación, educación, hobby u organizaciones sin ánimo de lucro. No puedes usarlo para hacer o vender un producto comercial. Si te interesa un uso comercial, escribe al autor.
+
+FIR usa JUCE, que tiene su propia licencia: AGPLv3 o licencia comercial, con un plan gratuito para ingresos pequeños. La AGPLv3 no admite restricciones como "no comercial". Por eso, si distribuyes binarios, tienes que hacerlo con una licencia de JUCE comercial o gratuita, no con la AGPL.

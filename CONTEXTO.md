@@ -23,7 +23,14 @@ Le pone a su plugin hijo un filtro FIR delante para anular la distorsión de fas
 - [src/Measure.h](src/Measure.h): `Worker`, el hilo que trabaja sobre la "probe". La probe es una segunda instancia del hijo, con su mismo estado y el mix a 0.
   - Learn: mide la IR por canal (2 pasadas a −18 dBFS y 1 a −30), la latencia, la linealidad y la fuga.
   - Analyze: diseña el FIR, mide la ganancia con ruido rosa y cuadrada, y genera los datos de verificación.
-- [src/Plugin.cpp](src/Plugin.cpp): host compartido (formatos, lista y escáner fuera de proceso), procesador, UI y verificación.
+- [src/Plugin.cpp](src/Plugin.cpp): host compartido (formatos, lista y escáner fuera de proceso) y procesador. Al final incluye `Ui.h`.
+- [src/Ui.h](src/Ui.h): el editor.
+  - Aspecto oscuro con degradados, inspirado en FabFilter, pero propio.
+  - `Look` (LookAndFeel), `Segmented` (botones ligados a un parámetro de tipo choice), `Knob`, `Pill` (estado con tooltip).
+  - `Display`: onda, fase o group delay.
+  - Overlays `Browser` y `Macros`.
+  - Los literales con acentos llevan `_u`.
+- [LICENSE.md](LICENSE.md): PolyForm Noncommercial 1.0.0. JUCE tiene que usarse con su licencia comercial o gratuita, no con la AGPL.
 - [scanner/Scanner.cpp](scanner/Scanner.cpp): ejecutable que escanea un archivo y escribe XML.
 - [tests/real_test.cpp](tests/real_test.cpp): `phaselock_real`, el mismo `Worker` probado contra plugins reales.
 

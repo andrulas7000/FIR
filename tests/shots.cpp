@@ -15,21 +15,12 @@ static PluginDescription describe (PhaseLock& p, const String& file)
     return found.isEmpty() ? PluginDescription() : *found[0];
 }
 
-template <typename T>
-static T* find (Component& c)
-{
-    for (auto* ch : c.getChildren())
-        if (auto* t = dynamic_cast<T*> (ch))
-            return t;
-    return nullptr;
-}
-
 static void learnAndWait (PhaseLock& p)
 {
     p.learn();
     while (p.busy() || p.analysis == nullptr)
         pump (50);
-    pump (300);
+    pump (400);
 }
 
 static void setParam (PhaseLock& p, const String& id, float plainValue)
@@ -40,11 +31,11 @@ static void setParam (PhaseLock& p, const String& id, float plainValue)
 
 static void shot (Component& ed, const File& f)
 {
-    pump (300);
+    pump (400);
     f.deleteFile();
     FileOutputStream out (f);
     PNGImageFormat().writeImageToStream (ed.createComponentSnapshot (ed.getLocalBounds(), true, 1.5f), out);
-    std::printf ("wrote %s\n", f.getFullPathName().toRawUTF8());
+    std::printf ("wrote %s (%s)\n", f.getFullPathName().toRawUTF8(), out.getStatus().wasOk() ? "ok" : "FAILED");
 }
 
 int main (int argc, char* argv[])
@@ -64,23 +55,25 @@ int main (int argc, char* argv[])
                      "FabFilter\\FabFilter Pro-L 2.vst3", "FabFilter\\FabFilter Saturn 2.vst3", "Free Clip 2.vst3" })
         proc->host->list.addType (describe (*proc, f));
 
-    std::unique_ptr<AudioProcessorEditor> ed (proc->createEditor());
-    ed->setSize (1060, 760);
+    std::unique_ptr<AudioProcessorEditor> base (proc->createEditor());
+    auto& ed = dynamic_cast<Editor&> (*base);
+    ed.setSize (1080, 720);
 
-    // 1. OTT, mode B
+    shot (ed, dir.getChildFile ("browser.png")); // empty state: browser open
+
     proc->loadChild (ott);
     learnAndWait (*proc);
-    shot (*ed, dir.getChildFile ("ott-modo-b.png"));
+    ed.showBrowser (false);
+    shot (ed, dir.getChildFile ("ott-modo-b.png"));
 
-    // 2. Macros tab, two macros mapped
     proc->setMacro (0, autoMixParam (*proc->child));
     proc->setMacro (1, 1);
     proc->sendChangeMessage();
-    find<TabbedComponent> (*ed)->setCurrentTabIndex (1);
-    shot (*ed, dir.getChildFile ("macros.png"));
-    find<TabbedComponent> (*ed)->setCurrentTabIndex (0);
+    pump (200);
+    ed.showMacros (true);
+    shot (ed, dir.getChildFile ("macros.png"));
+    ed.showMacros (false);
 
-    // 3. kHs 3-Band EQ with gains, mode C (shaded = regularised)
     proc->loadChild (eq);
     for (auto* prm : proc->child->getParameters())
         if (prm->getName (20) == "Low" || prm->getName (20) == "High")
@@ -88,9 +81,10 @@ int main (int argc, char* argv[])
     setParam (*proc, "mode", (float) pl::fullInverse);
     setParam (*proc, "gmax", 3.0f); // below the EQ's -4.8 dB cut, so the regularised zone shows
     learnAndWait (*proc);
-    shot (*ed, dir.getChildFile ("eq-modo-c.png"));
+    ed.showView (1);
+    shot (ed, dir.getChildFile ("eq-modo-c.png"));
 
-    ed.reset();
+    base.reset();
     proc.reset();
     return 0;
 }
