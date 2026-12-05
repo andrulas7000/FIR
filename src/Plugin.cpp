@@ -86,24 +86,6 @@ struct Host : ChangeListener
     File deadMansPedal() { return props.getUserSettings()->getFile().getSiblingFile ("scan-in-progress.txt"); }
 };
 
-//==============================================================================
-struct ChildWindow : DocumentWindow
-{
-    std::function<void()> onClose;
-
-    ChildWindow (AudioProcessorEditor* ed, const String& name, std::function<void()> closeFn)
-        : DocumentWindow (name, Colours::darkgrey, closeButton), onClose (std::move (closeFn))
-    {
-        setUsingNativeTitleBar (true);
-        setContentOwned (ed, true);
-        setResizable (ed->isResizable(), false);
-        centreWithSize (getWidth(), getHeight());
-        setVisible (true);
-    }
-
-    void closeButtonPressed() override { onClose(); } // deletes this window
-};
-
 static String irToBase64 (const std::vector<double>& h)
 {
     double peak = 0;
@@ -143,6 +125,8 @@ public:
     bool useDirac = false;
     std::shared_ptr<LearnResult> learned;
     std::shared_ptr<Analysis> analysis;
+    std::unique_ptr<AudioProcessorEditor> childEditor; // see getChildEditor()
+    int editorTab = 0;                                 // 0 PLUG-IN, 1 CORRECCIÓN (not saved)
 
     PhaseLock()
         : AudioProcessor (BusesProperties().withInput ("In", AudioChannelSet::stereo()).withOutput ("Out", AudioChannelSet::stereo()))
@@ -161,7 +145,7 @@ public:
         stopTimer();
         worker.reset(); // before the probe it uses
         probe.reset();
-        childWindow.reset(); // the child's editor must die before the child
+        childEditor.reset(); // the child's editor must die before the child
         if (child)
             child->removeListener (this);
     }
@@ -213,7 +197,7 @@ public:
         prepareInstance (*p, rate(), block());
         p->addListener (this);
 
-        childWindow.reset();
+        childEditor.reset();
         worker.reset();
         probe.reset();
         learned.reset();
@@ -245,13 +229,12 @@ public:
         lastMacro[(size_t) macro] = std::numeric_limits<float>::quiet_NaN();
     }
 
-    void showChildEditor()
+    // The child's own editor, embedded in FIR's PLUG-IN tab. Owned here so it dies before its child.
+    AudioProcessorEditor* getChildEditor()
     {
-        if (childWindow != nullptr)
-            return childWindow->toFront (true);
-        if (child != nullptr)
-            if (auto* ed = child->createEditorAndMakeActive())
-                childWindow = std::make_unique<ChildWindow> (ed, child->getName(), [this] { childWindow.reset(); });
+        if (childEditor == nullptr && child != nullptr)
+            childEditor.reset (child->createEditorAndMakeActive());
+        return childEditor.get();
     }
 
     // Measures a fresh copy of the child (current state, mix at 0) on the background thread.
@@ -480,7 +463,6 @@ private:
     std::atomic<float>* trimParam = params.getRawParameterValue ("trim");
     CriticalSection childLock;
     AudioBuffer<float> scratch;
-    std::unique_ptr<ChildWindow> childWindow;
     std::unique_ptr<AudioPluginInstance> probe; // second instance, used only by the worker
     std::unique_ptr<Worker> worker;
     std::vector<float> paramSnapshot; // child parameters when learned, for the re-learn warning

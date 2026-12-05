@@ -1,13 +1,14 @@
 // FIR editor, included at the end of Plugin.cpp.
-// Layout: top bar (plugin, measurement), one large display (wave / phase / group delay),
-// bottom strip (correction controls, read-outs). Browser and macros open as overlay panels.
+// Top bar: wordmark, two tabs (PLUG-IN = the child's own editor, CORRECCIÓN = measurement and correction),
+// plugin chooser, status, macros. Browser and macros open as overlay panels.
 #pragma once
 
 namespace ui
 {
-const Colour bgTop { 0xff222a35 }, bgBottom { 0xff12161c }, panel { 0xff1c222b }, raised { 0xff28303c },
-    text { 0xffdde3ea }, dim { 0xff8591a0 }, faint { 0xff4a5361 },
-    accent { 0xff45d3e6 }, orange { 0xffffa24a }, grey { 0xff9aa3ae }, warn { 0xffffc145 }, bad { 0xffff6161 }, good { 0xff62d48f };
+// Browns and reds: corrected signal = red, plugin solo = amber, original = warm grey.
+const Colour bgTop { 0xff2b1d18 }, bgBottom { 0xff140c0a }, panel { 0xff261914 }, raised { 0xff3a271f },
+    text { 0xfff2e4d8 }, dim { 0xffa88d7c }, faint { 0xff5e463b },
+    accent { 0xffe8483f }, amber { 0xffe0a35a }, grey { 0xffa99a8e }, warn { 0xfff0b54a }, bad { 0xffff3d3d }, good { 0xff9cc46b };
 
 inline Font font (float h, bool bold = false) { return Font (FontOptions (h, bold ? Font::bold : Font::plain)); }
 
@@ -39,7 +40,7 @@ struct Look : LookAndFeel_V4
         using namespace ui;
         setColour (ResizableWindow::backgroundColourId, bgBottom);
         setColour (ComboBox::textColourId, text);
-        setColour (PopupMenu::backgroundColourId, Colour (0xff1f2630));
+        setColour (PopupMenu::backgroundColourId, Colour (0xff2a1c17));
         setColour (PopupMenu::textColourId, text);
         setColour (PopupMenu::highlightedBackgroundColourId, accent.withAlpha (0.22f));
         setColour (PopupMenu::highlightedTextColourId, text);
@@ -50,7 +51,7 @@ struct Look : LookAndFeel_V4
         setColour (ListBox::backgroundColourId, Colours::transparentBlack);
         setColour (Label::textColourId, text);
         setColour (TextButton::textColourOffId, text);
-        setColour (TextButton::textColourOnId, Colour (0xff0d1116));
+        setColour (TextButton::textColourOnId, Colour (0xfffff4ec));
         setColour (TooltipWindow::backgroundColourId, raised);
         setColour (TooltipWindow::textColourId, text);
         setColour (TooltipWindow::outlineColourId, faint);
@@ -90,6 +91,15 @@ struct Look : LookAndFeel_V4
     void drawButtonBackground (Graphics& g, Button& b, const Colour&, bool over, bool down) override
     {
         auto r = b.getLocalBounds().toFloat().reduced (0.5f);
+        if (b.getProperties()["tab"]) // main tabs: just an underline
+        {
+            if (b.getToggleState() || over)
+            {
+                g.setColour (b.getToggleState() ? ui::accent : ui::faint);
+                g.fillRoundedRectangle (r.removeFromBottom (3).reduced (10, 0), 1.5f);
+            }
+            return;
+        }
         const bool on = b.getToggleState(), primary = b.getProperties()["primary"];
         auto fill = on ? ui::accent : primary ? ui::accent.withAlpha (0.16f) : ui::panel;
         if (! b.isEnabled())
@@ -107,7 +117,7 @@ struct Look : LookAndFeel_V4
         g.strokePath (p, PathStrokeType (1));
     }
 
-    Font getTextButtonFont (TextButton&, int) override { return ui::font (13.5f); }
+    Font getTextButtonFont (TextButton& b, int) override { return b.getProperties()["tab"] ? ui::font (15.0f, true) : ui::font (13.5f); }
 
     void drawComboBox (Graphics& g, int w, int h, bool, int, int, int, int, ComboBox& box) override
     {
@@ -134,13 +144,13 @@ struct Look : LookAndFeel_V4
         l.setFont (getComboBoxFont (box));
     }
 
-    // A/B switch: orange = listening to the plugin alone.
+    // A/B switch: amber = listening to the plugin alone.
     void drawToggleButton (Graphics& g, ToggleButton& b, bool over, bool) override
     {
         auto r = b.getLocalBounds().toFloat();
         auto sw = r.removeFromLeft (40).withSizeKeepingCentre (36, 20);
         const bool on = b.getToggleState();
-        g.setColour (on ? ui::orange.withAlpha (0.9f) : ui::panel.brighter (over ? 0.12f : 0.0f));
+        g.setColour (on ? ui::amber.withAlpha (0.9f) : ui::panel.brighter (over ? 0.12f : 0.0f));
         g.fillRoundedRectangle (sw, 10);
         g.setColour (Colours::white.withAlpha (0.1f));
         g.drawRoundedRectangle (sw, 10, 1);
@@ -263,7 +273,7 @@ struct Display : Component
             tabs[i].onClick = [this, i] { setView (i); };
             addAndMakeVisible (tabs[i]);
         }
-        tabs[0].setTooltip ("Cuadrada de 100 Hz: original (gris), plugin solo (naranja), corregida (cian)");
+        tabs[0].setTooltip ("Cuadrada de 100 Hz: original (gris), plugin solo (ámbar), corregida (rojo)"_u);
         tabs[1].setTooltip ("Fase en exceso (sin la latencia pura) del plugin y de la cadena corregida"_u);
         tabs[2].setTooltip ("Retardo de grupo del plugin y de la cadena corregida");
         setView (0);
@@ -287,7 +297,7 @@ struct Display : Component
     void paint (Graphics& g) override
     {
         auto bounds = getLocalBounds().toFloat();
-        g.setGradientFill (ColourGradient (Colour (0xff10151c), 0, 0, Colour (0xff0a0d12), 0, bounds.getHeight(), false));
+        g.setGradientFill (ColourGradient (Colour (0xff120b09), 0, 0, Colour (0xff0a0605), 0, bounds.getHeight(), false));
         g.fillRoundedRectangle (bounds, 10);
         g.setColour (Colours::white.withAlpha (0.06f));
         g.drawRoundedRectangle (bounds.reduced (0.5f), 10, 1);
@@ -342,7 +352,7 @@ struct Display : Component
 
         g.setColour (ui::grey.withAlpha (0.6f));
         g.strokePath (path (a->sqOrig), PathStrokeType (1.2f));
-        ui::glow (g, path (a->sqSolo), ui::orange);
+        ui::glow (g, path (a->sqSolo), ui::amber);
         ui::glow (g, corr, ui::accent, 1.8f);
 
         g.setColour (ui::faint);
@@ -412,14 +422,14 @@ struct Display : Component
                 i == 0 ? path.startNewSubPath (xOf (f[i]), yOf (v[i])) : path.lineTo (xOf (f[i]), yOf (v[i]));
             return path;
         };
-        ui::glow (g, curve (p), ui::orange);
+        ui::glow (g, curve (p), ui::amber);
         ui::glow (g, curve (c), ui::accent, 1.8f);
     }
 
     void drawStats (Graphics& g)
     {
         auto box = getLocalBounds().reduced (12).removeFromTop (70).removeFromRight (380).toFloat();
-        ui::panelBox (g, box, Colour (0xcc161b23), 8);
+        ui::panelBox (g, box, Colour (0xcc1c120f), 8);
         auto rows = box.reduced (12, 8);
         auto row = [&] (Colour c, const String& name, const pl::Levels& lv, const String& extra)
         {
@@ -433,7 +443,7 @@ struct Display : Component
             g.drawText ("crest " + String (lv.crestDb, 2) + " dB" + extra, line.withTrimmedLeft (114), Justification::centredLeft);
         };
         row (ui::grey, "Original", a->lvOrig, {});
-        row (ui::orange, "Plugin solo", a->lvSolo, "   ·   null "_u + String (a->nullSolo, 1) + " dB");
+        row (ui::amber, "Plugin solo", a->lvSolo, "   ·   null "_u + String (a->nullSolo, 1) + " dB");
         row (ui::accent, "Corregido", a->lvCorr, "   ·   null "_u + String (a->nullCorr, 1) + " dB");
     }
 };
@@ -458,7 +468,7 @@ struct Browser : Component, private ListBoxModel
         load.getProperties().set ("primary", true);
         load.setColour (TextButton::textColourOffId, ui::accent);
         load.onClick = [this] { loadSelected(); };
-        scan.setTooltip ("Abre el escáner; usa Opciones → escanear. Cada archivo se escanea en un proceso aparte."_u);
+        scan.setTooltip ("Abre el escáner; usa Options… → Scan for new or updated plug-ins. Cada archivo se escanea en un proceso aparte."_u);
         scan.onClick = [this] { openScanner(); };
         close.onClick = [this] { setVisible (false); };
         for (auto* c : std::initializer_list<Component*> { &search, &list, &scan, &load, &close })
@@ -478,7 +488,7 @@ struct Browser : Component, private ListBoxModel
 
     void paint (Graphics& g) override
     {
-        ui::panelBox (g, getLocalBounds().toFloat().reduced (1), Colour (0xff1b212a), 10);
+        ui::panelBox (g, getLocalBounds().toFloat().reduced (1), Colour (0xff221713), 10);
         g.setColour (ui::text);
         g.setFont (ui::font (15.0f, true));
         g.drawText ("Plugins", 18, 12, 200, 22, Justification::centredLeft);
@@ -524,7 +534,7 @@ struct Browser : Component, private ListBoxModel
         auto* pl = new PluginListComponent (proc.host->formats, proc.host->list, proc.host->deadMansPedal(), proc.host->props.getUserSettings(), true);
         pl->setSize (680, 500);
         o.content.setOwned (pl);
-        o.dialogTitle = "Plugins (Opciones → escanear)"_u;
+        o.dialogTitle = "Plugins (Options… → Scan for new or updated plug-ins)"_u;
         o.useNativeTitleBar = true;
         o.resizable = true;
         o.launchAsync();
@@ -596,7 +606,7 @@ struct Macros : Component
 
     void paint (Graphics& g) override
     {
-        ui::panelBox (g, getLocalBounds().toFloat().reduced (1), Colour (0xff1b212a), 10);
+        ui::panelBox (g, getLocalBounds().toFloat().reduced (1), Colour (0xff221713), 10);
         g.setColour (ui::text);
         g.setFont (ui::font (15.0f, true));
         g.drawText ("Macros", 18, 12, 200, 22, Justification::centredLeft);
@@ -623,9 +633,11 @@ struct Macros : Component
 };
 
 //==============================================================================
-class Editor : public AudioProcessorEditor, private ChangeListener, private Timer
+class Editor : public AudioProcessorEditor, private ChangeListener, private Timer, private ComponentListener
 {
 public:
+    static constexpr int topH = 56;
+
     explicit Editor (PhaseLock& p)
         : AudioProcessorEditor (p), proc (p),
           mode (*p.params.getParameter ("mode"), { "A", "B", "C", "Off" },
@@ -641,14 +653,28 @@ public:
     {
         setLookAndFeel (&look);
 
-        pluginBtn.onClick = [this] { browser.setVisible (! browser.isVisible()); macros.setVisible (false); browser.refresh(); browser.search.grabKeyboardFocus(); };
+        for (int i = 0; i < 2; ++i)
+        {
+            tabs[i].getProperties().set ("tab", true);
+            tabs[i].setColour (TextButton::textColourOffId, ui::dim);
+            tabs[i].setColour (TextButton::textColourOnId, ui::text);
+            tabs[i].onClick = [this, i] { showTab (i); };
+        }
+        tabs[0].setTooltip ("El plugin cargado, con su propia interfaz"_u);
+        tabs[1].setTooltip ("Medida, corrección de fase y verificación"_u);
+
+        pluginBtn.onClick = [this] { showBrowser (! browser.isVisible()); };
         pluginBtn.setTooltip ("Elegir o cambiar el plugin");
-        editorBtn.onClick = [this] { proc.showChildEditor(); };
-        editorBtn.setTooltip ("Abre el editor del plugin en una ventana propia");
+        macrosBtn.onClick = [this] { showMacros (! macros.isVisible()); };
+        macrosBtn.setTooltip ("8 macros automatizables, cada uno ligado a un parámetro del plugin"_u);
+        browser.close.onClick = [this] { showBrowser (false); };
+        macros.close.onClick = [this] { showMacros (false); };
+        browser.onDone = [this] { refreshChild(); };
+
         learnBtn.getProperties().set ("primary", true);
-        learnBtn.setColour (TextButton::textColourOffId, ui::accent);
+        learnBtn.setColour (TextButton::textColourOffId, ui::text);
         learnBtn.onClick = [this] { proc.learn(); };
-        learnBtn.setTooltip ("Mide el plugin (en una segunda instancia, sin cortar el audio) y diseña el FIR");
+        learnBtn.setTooltip ("Mide el plugin (en una segunda instancia, sin cortar el audio) y diseña el FIR"_u);
         mixBox.onChange = [this]
         {
             const int id = mixBox.getSelectedId();
@@ -658,29 +684,25 @@ public:
         methodBox.addItemList ({ "Barrido log", "Dirac" }, 1);
         methodBox.onChange = [this] { proc.useDirac = methodBox.getSelectedId() == 2; };
         methodBox.setTooltip ("Señal de medida: barrido logarítmico (Farina, recomendado) o impulso"_u);
-
         lengthBox.addItemList (lengthNames, 1);
         lengthAtt = std::make_unique<AudioProcessorValueTreeState::ComboBoxAttachment> (proc.params, "length", lengthBox);
         lengthBox.setTooltip ("Longitud del FIR en muestras. Más largo = más preciso en graves, más latencia"_u);
         abAtt = std::make_unique<AudioProcessorValueTreeState::ButtonAttachment> (proc.params, "ab", ab);
         ab.setTooltip ("Escucha el plugin sin corregir, con nivel igualado y la misma latencia");
-        macrosBtn.onClick = [this] { macros.setVisible (! macros.isVisible()); browser.setVisible (false); };
 
-        for (auto* c : std::initializer_list<Component*> { &pluginBtn, &editorBtn, &learnBtn, &mixBox, &methodBox, &pill, &display, &mode,
-                                                           &lengthBox, &gainMode, &gmax, &trim, &ab, &macrosBtn })
+        for (auto* c : std::initializer_list<Component*> { &tabs[0], &tabs[1], &pluginBtn, &macrosBtn, &pill })
             addAndMakeVisible (c);
+        for (auto* c : correctionParts)
+            addChildComponent (c);
         addChildComponent (browser);
         addChildComponent (macros);
-        browser.onDone = [this] { refreshChild(); };
 
         proc.addChangeListener (this);
         proc.host->list.addChangeListener (this);
-        browser.refresh();
-        refreshChild();
-        browser.setVisible (proc.child == nullptr);
         setResizable (true, true);
-        setResizeLimits (980, 640, 2200, 1400);
-        setSize (1080, 720);
+        browser.refresh();
+        browser.setVisible (proc.child == nullptr);
+        refreshChild(); // also lays out and sizes the window
         startTimer (200);
     }
 
@@ -688,17 +710,49 @@ public:
     {
         proc.removeChangeListener (this);
         proc.host->list.removeChangeListener (this);
+        if (shown != nullptr)
+            shown->removeComponentListener (this);
+        proc.childEditor.reset(); // the plugin's UI only lives while ours does
         setLookAndFeel (nullptr);
     }
 
-    void showMacros (bool show) { macros.setVisible (show); browser.setVisible (false); }
-    void showBrowser (bool show) { browser.setVisible (show); macros.setVisible (false); }
+    void showTab (int t)
+    {
+        proc.editorTab = t;
+        browser.setVisible (false);
+        macros.setVisible (false);
+        update();
+    }
+
+    void showBrowser (bool show)
+    {
+        browser.setVisible (show);
+        macros.setVisible (false);
+        if (show)
+        {
+            browser.refresh();
+            browser.search.grabKeyboardFocus();
+        }
+        update();
+    }
+
+    void showMacros (bool show)
+    {
+        macros.setVisible (show);
+        browser.setVisible (false);
+        update();
+    }
+
     void showView (int v) { display.setView (v); }
 
     void paint (Graphics& g) override
     {
         g.setGradientFill (ColourGradient (ui::bgTop, 0, 0, ui::bgBottom, 0, (float) getHeight(), false));
         g.fillAll();
+        g.setColour (Colours::black.withAlpha (0.3f));
+        g.fillRect (0, 0, getWidth(), topH);
+        g.setColour (ui::accent.withAlpha (0.25f));
+        g.drawHorizontalLine (topH - 1, 0, (float) getWidth());
 
         // Wordmark
         g.setColour (ui::text);
@@ -706,12 +760,21 @@ public:
         g.drawText ("FIR", 18, 12, 60, 30, Justification::centredLeft);
         g.setColour (ui::accent);
         g.fillEllipse (68, 33, 6, 6);
-        g.setColour (ui::dim);
-        g.setFont (ui::font (10.5f));
-        g.drawText ("PHASE CORRECTION", 80, 22, 120, 14, Justification::centredLeft);
+
+        if (proc.editorTab == 0)
+        {
+            if (shown == nullptr && ! browser.isVisible() && ! macros.isVisible())
+            {
+                g.setColour (ui::dim);
+                g.setFont (ui::font (16.0f));
+                g.drawFittedText (proc.child == nullptr ? "Elige un plugin con el botón de arriba" : "Este plugin no tiene interfaz propia",
+                                  getLocalBounds().withTrimmedTop (topH), Justification::centred, 2);
+            }
+            return;
+        }
 
         // Bottom strip
-        ui::panelBox (g, strip.toFloat(), Colour (0xff181d25), 10);
+        ui::panelBox (g, strip.toFloat(), Colour (0xff1e1410), 10);
         g.setFont (ui::font (10.5f, true));
         for (auto& [r, t] : captions)
         {
@@ -751,29 +814,111 @@ public:
         }
         line ("FIR", "+" + String (D) + " · "_u + ms (D));
         auto dB = [] (double v) { return (v >= 0 ? "+" : "") + String (v, 2) + " dB"; };
-        line ("GANANCIA", proc.analysis ? dB (proc.analysis->gainDb) + "  (solo " + dB (proc.analysis->soloGainDb) + ")" : String ("—"_u));
+        line ("GANANCIA", proc.analysis ? dB (proc.analysis->gainDb) : String ("—"_u));
     }
 
     void resized() override
     {
         auto r = getLocalBounds();
-        auto top = r.removeFromTop (56).reduced (16, 12);
-        top.removeFromLeft (190);
-        pluginBtn.setBounds (top.removeFromLeft (240));
-        top.removeFromLeft (8);
-        editorBtn.setBounds (top.removeFromLeft (74));
-        learnBtn.setBounds (top.removeFromRight (92));
+        auto top = r.removeFromTop (topH).reduced (16, 12);
+        top.removeFromLeft (70);
+        tabs[0].setBounds (top.removeFromLeft (86).expanded (0, 12).withTrimmedTop (12));
+        tabs[1].setBounds (top.removeFromLeft (124).expanded (0, 12).withTrimmedTop (12));
+        top.removeFromLeft (16);
+        macrosBtn.setBounds (top.removeFromRight (84));
         top.removeFromRight (8);
-        methodBox.setBounds (top.removeFromRight (120));
-        top.removeFromRight (6);
-        mixBox.setBounds (top.removeFromRight (jmin (230, top.getWidth() - 170)));
-        top.removeFromRight (12);
-        pill.setBounds (top.removeFromRight (jmin (170, top.getWidth())));
+        pluginBtn.setBounds (top.removeFromLeft (jmin (240, top.getWidth() - 160)));
+        top.removeFromLeft (12);
+        pill.setBounds (top.removeFromRight (jmin (180, top.getWidth())));
 
+        if (shown != nullptr)
+            shown->setTopLeftPosition ((getWidth() - shown->getWidth()) / 2, topH);
+
+        auto over = r.reduced (16, 12);
+        if (proc.editorTab == 1)
+        {
+            corrSize = { getWidth(), getHeight() };
+            layoutStrip (r);
+            over = display.getBounds();
+        }
+        browser.setBounds (over.reduced (8).withSizeKeepingCentre (jmin (460, over.getWidth() - 24), over.getHeight() - 16));
+        macros.setBounds (over.reduced (8));
+    }
+
+private:
+    PhaseLock& proc;
+    Look look;
+    TooltipWindow tips { this, 500 };
+    TextButton tabs[2] { TextButton ("PLUG-IN"), TextButton ("CORRECCIÓN"_u) };
+    TextButton pluginBtn, learnBtn { "Learn" }, macrosBtn { "Macros" };
+    ComboBox mixBox, methodBox, lengthBox;
+    Pill pill;
+    Display display;
+    Segmented mode, gainMode;
+    Knob gmax, trim;
+    ToggleButton ab { "Plugin solo" };
+    Browser browser;
+    Macros macros;
+    std::unique_ptr<AudioProcessorValueTreeState::ComboBoxAttachment> lengthAtt;
+    std::unique_ptr<AudioProcessorValueTreeState::ButtonAttachment> abAtt;
+    const std::vector<Component*> correctionParts { &display, &mixBox, &methodBox, &learnBtn, &mode, &lengthBox, &gainMode, &gmax, &trim, &ab };
+    Component::SafePointer<AudioProcessorEditor> shown; // the plugin's editor, child of this one
+    AudioPluginInstance* lastChild = nullptr;
+    Point<int> corrSize { 1120, 720 };
+    Rectangle<int> strip, readouts;
+    std::vector<std::pair<Rectangle<int>, String>> captions;
+    std::vector<int> dividers;
+
+    // Shows the current tab: the plugin's editor (window sized to it) or the correction page.
+    void update()
+    {
+        const bool plug = proc.editorTab == 0, overlay = browser.isVisible() || macros.isVisible();
+        for (int i = 0; i < 2; ++i)
+            tabs[i].setToggleState (i == proc.editorTab, dontSendNotification);
+        for (auto* c : correctionParts)
+            c->setVisible (! plug);
+
+        auto* ed = plug ? proc.getChildEditor() : proc.childEditor.get();
+        if (ed != shown.getComponent())
+        {
+            if (shown != nullptr)
+                shown->removeComponentListener (this);
+            shown = ed;
+            if (ed != nullptr)
+            {
+                addChildComponent (ed);
+                ed->addComponentListener (this);
+            }
+        }
+        if (ed != nullptr)
+            ed->setVisible (plug && ! overlay); // native plugin windows would cover the overlays
+
+        const auto target = corrSize; // setResizeLimits re-lays out and would overwrite it
+        if (plug && ed != nullptr)
+        {
+            const int w = jmax (ed->getWidth(), 760), h = topH + jmax (ed->getHeight(), 420);
+            setResizeLimits (w, h, w, h); // ponytail: fixed to the plugin's size; follow resizable plugins if asked
+            setSize (w, h);
+        }
+        else
+        {
+            setResizeLimits (1080, 640, 2400, 1500);
+            setSize (target.x, target.y);
+        }
+        resized();
+        repaint();
+    }
+
+    void componentMovedOrResized (Component&, bool, bool wasResized) override
+    {
+        if (wasResized && proc.editorTab == 0)
+            update();
+    }
+
+    void layoutStrip (Rectangle<int> r)
+    {
         strip = r.removeFromBottom (168).reduced (16, 12);
-        display.setBounds (r.reduced (16, 0));
-        browser.setBounds (display.getBounds().reduced (8).withWidth (jmin (460, display.getWidth() - 24)));
-        macros.setBounds (display.getBounds().reduced (8));
+        display.setBounds (r.reduced (16, 0).withTrimmedTop (12));
 
         captions.clear();
         dividers.clear();
@@ -787,45 +932,32 @@ public:
             dividers.push_back (s.getX() - 8);
             return c;
         };
-        auto c1 = section (300, "MODO DE CORRECCIÓN"_u);
+        auto c0 = section (230, "1 · MEDIDA"_u);
+        mixBox.setBounds (c0.removeFromTop (28));
+        c0.removeFromTop (10);
+        auto row = c0.removeFromTop (30);
+        methodBox.setBounds (row.removeFromLeft (122));
+        row.removeFromLeft (8);
+        learnBtn.setBounds (row);
+
+        auto c1 = section (260, "2 · CORRECCIÓN"_u);
         mode.setBounds (c1.removeFromTop (30));
         c1.removeFromTop (10);
-        lengthBox.setBounds (c1.removeFromLeft (100).removeFromTop (28));
+        lengthBox.setBounds (c1.removeFromLeft (96).removeFromTop (28));
         c1.removeFromLeft (8);
         gainMode.setBounds (c1.removeFromTop (28));
 
-        auto c2 = section (190, "NIVEL");
-        gmax.setBounds (c2.removeFromLeft (95));
-        trim.setBounds (c2.removeFromLeft (95));
+        auto c2 = section (180, "3 · NIVEL"_u);
+        gmax.setBounds (c2.removeFromLeft (90));
+        trim.setBounds (c2.removeFromLeft (90));
 
-        auto c3 = section (120, "A / B");
+        auto c3 = section (110, "4 · COMPARAR"_u);
         ab.setBounds (c3.removeFromTop (30));
 
-        macrosBtn.setBounds (s.removeFromRight (84).withSizeKeepingCentre (84, 32));
-        s.removeFromRight (16);
         captions.push_back ({ s.removeFromTop (16), "ESTADO" });
         s.removeFromTop (6);
         readouts = s;
     }
-
-private:
-    PhaseLock& proc;
-    Look look;
-    TooltipWindow tips { this, 500 };
-    TextButton pluginBtn, editorBtn { "Editor" }, learnBtn { "Learn" }, macrosBtn { "Macros" };
-    ComboBox mixBox, methodBox, lengthBox;
-    Pill pill;
-    Display display;
-    Segmented mode, gainMode;
-    Knob gmax, trim;
-    ToggleButton ab { "Plugin solo" };
-    Browser browser;
-    Macros macros;
-    std::unique_ptr<AudioProcessorValueTreeState::ComboBoxAttachment> lengthAtt;
-    std::unique_ptr<AudioProcessorValueTreeState::ButtonAttachment> abAtt;
-    Rectangle<int> strip, readouts;
-    std::vector<std::pair<Rectangle<int>, String>> captions;
-    std::vector<int> dividers;
 
     void changeListenerCallback (ChangeBroadcaster* b) override
     {
@@ -842,11 +974,11 @@ private:
         if (c == nullptr)
             pill.set ("Sin plugin", ui::dim, {});
         else if (proc.busy())
-            pill.set (proc.learning() ? "Midiendo…"_u : "Analizando…"_u, ui::accent, proc.info());
+            pill.set (proc.learning() ? "Midiendo…"_u : "Analizando…"_u, ui::amber, proc.info());
         else if (proc.learnError.isNotEmpty())
             pill.set ("Error", ui::bad, proc.learnError);
         else if (L == nullptr)
-            pill.set ("Sin medir", ui::warn, "Elige el parámetro de mix y pulsa Learn");
+            pill.set ("Sin medir", ui::warn, "Ve a CORRECCIÓN, elige el parámetro de mix y pulsa Learn"_u);
         else if (proc.relearnReason.isNotEmpty())
             pill.set ("Re-learn", ui::warn, proc.info());
         else if (L->nonlinear())
@@ -857,12 +989,14 @@ private:
             pill.set ("Corrección OK"_u, ui::good, proc.info());
 
         learnBtn.setEnabled (c != nullptr && ! proc.busy());
+        if (proc.editorTab == 0)
+            return;
         if (display.a != proc.analysis)
             display.a = proc.analysis;
         display.message = browser.isVisible() ? String()
                         : c == nullptr       ? "Elige un plugin para empezar"
                         : proc.busy()   ? "Midiendo el plugin…"_u
-                                        : "Pulsa Learn para medir el plugin con su mix al 0 %";
+                                        : "Elige el parámetro de mix y pulsa Learn (abajo a la izquierda)";
         display.repaint();
         repaint (strip);
     }
@@ -870,8 +1004,10 @@ private:
     void refreshChild()
     {
         auto* c = proc.child.get();
+        if (c != nullptr && c != lastChild)
+            browser.setVisible (false);
+        lastChild = c;
         pluginBtn.setButtonText (c ? c->getName() + "   ▾"_u : "Elegir plugin…"_u);
-        editorBtn.setEnabled (c != nullptr);
 
         mixBox.clear (dontSendNotification);
         const int autoIdx = c ? autoMixParam (*c) : -1;
@@ -886,8 +1022,8 @@ private:
         mixBox.setSelectedId (proc.mixChoice == -2 ? 1 : proc.mixChoice == -1 ? 2 : proc.mixChoice + 3, dontSendNotification);
         methodBox.setSelectedId (proc.useDirac ? 2 : 1, dontSendNotification);
         macros.refresh();
+        update();
         timerCallback();
-        repaint();
     }
 };
 

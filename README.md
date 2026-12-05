@@ -1,109 +1,275 @@
 # FIR
 
-Inspirado en este vídeo: https://www.youtube.com/watch?v=1MGG3SlVt9s&t=2511s (desde el minuto 41:51).
+**Plugin contenedor que elimina la distorsión de fase que otros plugins añaden aunque estén "apagados".**
 
-FIR es un plugin contenedor (VST3 y AU). Carga otro plugin, mide su respuesta al impulso con el mix al 0 % y le pone delante un filtro FIR. Ese filtro deshace la distorsión de fase que el plugin introduce aunque no esté procesando, por ejemplo la de sus crossovers o su oversampling. El proyecto se llamaba antes PhaseLock; el código y la carpeta conservan ese nombre.
+Inspirado en la entrevista de Hispasonic al productor español **Garabatto** (productor de "Al Golpito" de Quevedo): [*por qué tus masters SUFREN al apretarlos*](https://www.youtube.com/watch?v=1MGG3SlVt9s&t=2511s). A partir del minuto 41:51 explica que muchos plugins desplazan la fase aunque tengan el mix al 0 %, que eso hace que el master aguante peor cuando lo aprietas, y cómo compensarlo con la respuesta al impulso del plugin invertida en el tiempo. FIR automatiza esa idea (es su modo A) y añade dos variantes más precisas.
 
-![OTT al 0 % corregido con el modo B](docs/ott-modo-b.png)
+![FIR corrigiendo OTT](docs/ott-modo-b.png)
 
-*OTT con Depth al 0 %. Solo, sube el crest factor de una cuadrada de 100 Hz de 0 a 4.90 dB (naranja). Corregido con el modo B, vuelve a 0.01 dB, con un null de −62 dB (cian). Abajo: fase en exceso y group delay; la cadena corregida queda plana.*
+- [Qué problema resuelve](#qué-problema-resuelve)
+- [Instalación](#instalación)
+- [Primeros pasos (5 minutos)](#primeros-pasos-5-minutos)
+- [La interfaz, pieza a pieza](#la-interfaz-pieza-a-pieza)
+- [Qué modo elegir](#qué-modo-elegir)
+- [Avisos y qué hacer con ellos](#avisos-y-qué-hacer-con-ellos)
+- [Latencia y tu DAW](#latencia-y-tu-daw)
+- [Preguntas frecuentes](#preguntas-frecuentes)
+- [Limitaciones](#limitaciones)
+- [Resultados medidos](#resultados-medidos)
+- [Para desarrolladores](#para-desarrolladores)
+- [Licencia](#licencia)
 
-## Uso
+---
 
-1. Pulsa **Elegir plugin…** y luego **Escanear…** → **Opciones → escanear**. Cada archivo se escanea en un proceso aparte, `FIRScanner`, así que un plugin que crashee no tumba el DAW.
+## Qué problema resuelve
+
+Muchos plugins cambian el sonido incluso con el mix (dry/wet) al 0 %. No cambian el volumen de cada frecuencia, pero sí **cuándo** llega cada una: los crossovers de un compresor multibanda, el oversampling de un clipper o los filtros de un EQ retrasan unas frecuencias más que otras. Es la **distorsión de fase**.
+
+Se ve muy claro con una onda cuadrada: entra plana y sale con picos y rebotes (la línea ámbar de la imagen de arriba). En la práctica eso se traduce en dos pérdidas:
+
+- **Pierdes loudness (RMS).** Una cuadrada pasa casi todo el tiempo a su nivel máximo. Después del desfase, la onda pasa la mayor parte del tiempo a niveles bajos y solo unos instantes a niveles altos. Para el mismo pico, el nivel medio (RMS), que es lo que el oído percibe como volumen, baja.
+- **Pierdes headroom.** Los picos que sobresalen son los primeros en tocar el techo. Al apretar el master con un limitador, este trabaja más solo para aplastar esos picos, que antes no existían: el master suena más pequeño o más castigado con el mismo nivel de salida.
+
+Las dos cosas se resumen en el *crest factor* (la diferencia entre pico y RMS). Con OTT a 0 % la cuadrada pasa de 0 a 4.9 dB: casi 5 dB de margen perdidos antes de empezar a masterizar. También se nota en los transitorios (el bombo pierde pegada) y, si mezclas la pista con una copia sin procesar, aparecen cancelaciones.
+
+FIR carga ese plugin dentro de sí mismo, lo **mide** y le pone delante un filtro FIR que hace exactamente lo contrario. El resultado es el plugin con su fase "deshecha": la cuadrada vuelve a salir cuadrada (línea roja).
+
+**Cuándo merece la pena:**
+- plugins multibanda (OTT y similares) usados en paralelo o a poco mix;
+- clippers o saturadores con oversampling;
+- EQs de fase mínima cuando quieres su color tonal pero no su desplazamiento de fase;
+- cualquier caso en que un plugin "a 0 %" no anule contra la señal original.
+
+**Cuándo no:** en directo o al grabar (añade mucha latencia) y con plugins cuyo efecto *es* la no linealidad (FIR lo detecta y avisa).
+
+---
+
+## Instalación
+
+> Todavía no hay binarios publicados: hay que compilarlo. Solo se ha probado en Windows (VST3). En macOS (VST3 y AU) debería compilar, pero no está probado.
+
+**Requisitos:** CMake 3.22 o superior y un compilador de C++17 (Visual Studio 2022 en Windows, Xcode en macOS). JUCE se descarga solo al configurar.
+
+```
+git clone https://github.com/andrulas7000/FIR.git
+cd FIR
+cmake -S . -B build
+cmake --build build --config Release --target PhaseLock_VST3
+```
+
+En macOS, añade `--target PhaseLock_AU` si quieres la versión AU.
+
+El plugin queda en `build/PhaseLock_artefacts/Release/VST3/FIR.vst3`. Cópialo a la carpeta de plugins de tu sistema:
+
+| Sistema | Carpeta |
+|---|---|
+| Windows | `C:\Program Files\Common Files\VST3\` |
+| macOS (VST3) | `~/Library/Audio/Plug-Ins/VST3/` |
+| macOS (AU) | `~/Library/Audio/Plug-Ins/Components/` |
+
+Copia el bundle `FIR.vst3` entero: dentro va `FIRScanner`, el programa que escanea plugins. Después, reescanea en tu DAW. FIR aparece como **FIR**, en la categoría Fx / Tools.
+
+---
+
+## Primeros pasos (5 minutos)
+
+1. **Inserta FIR** en la pista, en lugar del plugin que quieres corregir.
+2. **Escanea tus plugins (solo la primera vez).** FIR abre su navegador de plugins. Pulsa **Escanear…**, y en la ventana que aparece (en inglés), **Options… → Scan for new or updated VST3 plug-ins**. Cada plugin se escanea en un proceso aparte, así que si alguno falla, tu DAW no se cae.
 
    ![Navegador de plugins](docs/browser.png)
-2. Busca un plugin y cárgalo con doble clic.
-3. Elige el parámetro de **mix**:
-   - auto: lo busca por nombre (dry/wet, mix, wet, blend, amount, depth);
-   - uno concreto;
-   - "ya está a 0", si lo pusiste a 0 a mano.
-4. Elige el método de medida, **Barrido log** o **Dirac**, y pulsa **Learn**. La medida se hace en una segunda instancia del plugin, con su mismo estado, en un hilo aparte, así que el audio no se corta.
-5. Elige el modo y la longitud del FIR en la franja inferior. La pantalla central tiene tres vistas:
-   - **Onda:** la cuadrada original (gris), la del plugin solo (naranja) y la corregida (cian). Arriba a la derecha, el crest factor y el null de cada una.
-   - **Fase:** la fase en exceso del plugin y de la cadena corregida.
-   - **Retardo de grupo:** el group delay de ambos.
+3. **Carga el plugin.** Búscalo por nombre y haz doble clic (o **Cargar**). Se abre la pestaña **PLUG-IN** con su interfaz de siempre. Ajústalo como quieras.
+4. **Mídelo.** Ve a la pestaña **CORRECCIÓN**. En **1 · MEDIDA**, comprueba que el desplegable de mix señala el parámetro de dry/wet del plugin y pulsa **Learn**. Tarda unos segundos y el audio no se corta.
+5. **Comprueba el resultado.** La línea roja (corregida) debe parecerse a la gris (original). La píldora de arriba debe decir **Corrección OK**.
 
-   En las dos últimas vistas, la zona sombreada es donde actúa la regularización del modo C. La píldora de estado de la barra superior (OK, no lineal, fuga, re-learn) muestra el detalle al pasar el ratón.
+Si después cambias algo en el plugin que afecte a su fase (bandas, oversampling…), la píldora pasa a **Re-learn**: vuelve a pulsar Learn.
 
-### Modos
+---
 
-| Modo | Pre-filtro | Resultado total |
-|---|---|---|
-| A: Reverse IR | conj(H), equivale a h(−n) | fase 0, magnitud \|H\|² |
-| B: Phase only (defecto) | conj(H)/\|Hs\| | fase 0, magnitud \|H\| |
-| C: Full inverse | conj(H)/(\|Hs\|²+ε), con \|G\| ≤ máximo boost (+6 dB por defecto) | fase 0, magnitud plana en banda |
-| D: Off | retardo puro | solo el plugin, con la misma latencia (para A/B) |
+## La interfaz, pieza a pieza
 
-Detalles del diseño:
-- \|Hs\| es \|H\| suavizado en 1/6 de octava.
-- Antes de diseñar el filtro se quita de H la latencia pura del plugin. Así el FIR solo corrige la fase en exceso.
-- El FIR añade D = N − N/8 muestras. FIR reporta al DAW la latencia medida del plugin más D.
+### Barra superior
 
-![kHs 3-Band EQ corregido con el modo C](docs/eq-modo-c.png)
+| Elemento | Qué hace |
+|---|---|
+| **PLUG-IN** / **CORRECCIÓN** | Las dos pestañas principales. |
+| Botón con el nombre del plugin | Abre el navegador para cambiar de plugin. |
+| Píldora de estado | Muestra el estado en una palabra. Pasa el ratón por encima para ver el detalle: latencias, linealidad, fuga entre canales. |
+| **Macros** | Abre el panel de macros. |
 
-*Vista de fase: kHs 3-Band EQ con +4.8 / 0 / −4.8 dB y el modo C, con el máximo boost en 3 dB. La fase en exceso del plugin (naranja) llega a −22°; la de la cadena corregida (cian) es plana. Por encima de unos 2 kHz el EQ recorta 4.8 dB, más de lo que el filtro puede compensar con 3 dB. Esa zona sale sombreada y la cuadrada conserva un poco de redondeo (crest 0.19 dB). Con el máximo en 6 dB la corrección es completa (crest 0.00, null −67 dB).*
+### Pestaña PLUG-IN
 
-### Otros controles
+Muestra la interfaz original del plugin cargado, como si lo hubieras insertado directamente. La ventana de FIR se adapta a su tamaño. Todo lo que toques aquí suena en tiempo real; FIR solo añade la corrección delante.
 
-- **Ganancia:** se mide pasando ruido rosa y una cuadrada de 100 Hz por toda la cadena. Se iguala por RMS (por defecto), pico o LUFS. El **ajuste fino** suma ±12 dB.
-- **A/B "plugin solo":** cambia a solo plugin con nivel igualado y la misma latencia.
-- **Macros:** 8 parámetros automatizables. A cada uno se le asigna un parámetro del hijo en el panel **Macros**, que se abre con el botón de la esquina inferior derecha.
+### Pestaña CORRECCIÓN
+
+Se lee de izquierda a derecha, en el orden en que se usa.
+
+**La pantalla grande** tiene tres vistas:
+- **Onda:** una cuadrada de 100 Hz pasada por tres caminos. Gris: la original. Ámbar: el plugin solo. Roja: el plugin con la corrección. Arriba a la derecha están el *crest factor* de cada una (cuánto sobresale el pico respecto al nivel medio; una cuadrada perfecta tiene 0 dB) y el *null* (cuánto se parece a la original; cuanto más negativo, mejor).
+- **Fase:** el desplazamiento de fase de cada frecuencia, sin contar la latencia. Una línea plana en 0 es fase perfecta.
+- **Retardo de grupo:** cuánto se retrasa cada frecuencia respecto a las demás, en milisegundos.
+
+![Vista de fase con el modo C](docs/eq-modo-c.png)
+
+*Vista de fase con un EQ. La curva ámbar es la fase del EQ; la roja, la cadena corregida (plana). La zona sombreada es donde el modo C no puede compensar todo porque llegó al límite de boost (ver [Qué modo elegir](#qué-modo-elegir)).*
+
+**1 · MEDIDA**
+- **Mix:** el parámetro de dry/wet del plugin. FIR lo pone a 0 % en una copia interna del plugin para medirlo. *Auto* lo busca por nombre (dry/wet, mix, wet, blend, amount, depth). Si no lo encuentra, elígelo de la lista. Si el plugin no tiene mix y ya está "sin efecto", elige *ya está a 0*.
+- **Barrido log / Dirac:** la señal de prueba. Deja *Barrido log*, que es más precisa y tolera mejor el ruido. *Dirac* (un impulso) sirve de comprobación.
+- **Learn:** mide el plugin y diseña el filtro.
+
+**2 · CORRECCIÓN**
+- **A / B / C / Off:** el modo de corrección; ver [Qué modo elegir](#qué-modo-elegir).
+- **Longitud** (1024 a 65536 muestras): la precisión del filtro. Más largo corrige mejor los graves, pero añade más latencia. 8192 va bien casi siempre; súbela si la corrección se queda corta en graves.
+- **RMS / Pico / LUFS:** cómo iguala FIR el volumen de la cadena corregida con el original. RMS (por defecto) sirve para casi todo.
+
+**3 · NIVEL**
+- **Boost máx. C:** cuánto puede subir el modo C una frecuencia para compensar la magnitud. Por defecto +6 dB.
+- **Ajuste fino:** ±12 dB por encima de la igualación automática. Es automatizable.
+
+**4 · COMPARAR**
+- **Plugin solo:** escucha el plugin sin corregir, con el mismo volumen y la misma latencia, para comparar a ciegas.
+
+**ESTADO**
+- **Latencia:** la total que FIR comunica al DAW (plugin + filtro).
+- **Plugin:** la latencia que el plugin dice tener y la que FIR ha medido.
+- **FIR:** la latencia que añade el filtro.
+- **Ganancia:** la corrección de volumen aplicada.
+
+### Macros
 
 ![Panel de macros](docs/macros.png)
 
-### Avisos
+Son 8 controles que tu DAW puede automatizar. Asigna cada uno a un parámetro del plugin con su desplegable. Sirven porque el DAW ve los parámetros de FIR, no los del plugin que lleva dentro.
 
-- **No lineal / variante:** las medidas a −18 y −30 dBFS, o dos pasadas, difieren más de −40 dB.
-- **Fuga L↔R:** hay más de −60 dB de energía cruzada entre canales, típico de plugins M/S. Solo se corrigen L→L y R→R.
-- **Re-learn:** cambió el sample rate, la latencia reportada por el hijo o un parámetro del hijo que no es el mix ni un macro.
+---
 
-## Compilar
+## Qué modo elegir
 
-```
-cmake -S . -B %LOCALAPPDATA%\PhaseLock\build
-cmake --build %LOCALAPPDATA%\PhaseLock\build --config Release --target PhaseLock_VST3
-cmake --build %LOCALAPPDATA%\PhaseLock\build --config Release --target dsp_test && %LOCALAPPDATA%\PhaseLock\build\Release\dsp_test.exe
-```
+| Modo | Qué hace | Cuándo usarlo |
+|---|---|---|
+| **B: Phase only** (por defecto) | Deja la fase plana y respeta el color tonal (EQ) del plugin. | Casi siempre. |
+| **C: Full inverse** | Deja la fase plana y además deshace el cambio de volumen por frecuencia: el plugin a 0 % se vuelve transparente del todo. | Cuando quieres que el plugin a 0 % no cambie *nada*, por ejemplo un EQ en paralelo. |
+| **A: Reverse IR** | El método del vídeo: la respuesta del plugin invertida en el tiempo. Fase plana, pero exagera el color tonal (lo eleva al cuadrado). | Por curiosidad o para comparar. |
+| **Off** | Sin corrección, con la misma latencia. | Para comparar con el mismo retardo. |
 
-El resultado es `FIR.vst3`. `FIRScanner` se copia dentro del bundle, junto al binario del plugin.
+En el modo C, FIR no sube ninguna frecuencia más de lo que indica **Boost máx. C**, para no disparar el ruido. Donde lo necesitaría, la gráfica lo sombrea.
 
-Para instalarlo, ejecuta esto una vez en un cmd como administrador:
+---
 
-```
-mklink /J "C:\Program Files\Common Files\VST3\FIR.vst3" "%LOCALAPPDATA%\PhaseLock\build\PhaseLock_artefacts\Release\VST3\FIR.vst3"
-```
+## Avisos y qué hacer con ellos
 
-Herramientas:
-- `phaselock_real "<ruta.vst3>" [mix|none] [Nombre=valor…] [--list]` mide un plugin real fuera de línea, con el mismo código que el plugin. Imprime latencia, linealidad, fuga, crest y null por modo.
-- `phaselock_shots <carpeta>` regenera las capturas de `docs/` con el editor real. Necesita OTT y kHs 3-Band EQ instalados.
+| Píldora | Significa | Qué hacer |
+|---|---|---|
+| **Sin plugin** | No hay plugin cargado. | Elige uno. |
+| **Sin medir** | Hay plugin, pero no se ha pulsado Learn. | CORRECCIÓN → Learn. |
+| **Midiendo… / Analizando…** | Trabajando en segundo plano. | Espera. |
+| **Corrección OK** | Todo en orden. | Nada. |
+| **Re-learn** | Cambió el sample rate, la latencia del plugin o algún parámetro que no es el mix ni un macro. | Pulsa Learn otra vez. |
+| **No lineal** | La medida a dos volúmenes distintos, o dos veces seguidas, da resultados diferentes. El plugin satura, modula o mete ruido incluso a 0 %. | Revisa el mix, baja la ganancia de entrada del plugin o apaga su modulación. Si no se puede, la corrección será aproximada. |
+| **Fuga L↔R** | El plugin mezcla canales (M/S, ensanchadores). | FIR corrige L y R por separado; la parte cruzada no se corrige. |
+| **Error** | El plugin falló al medirse. | Pasa el ratón por encima para ver el motivo. |
 
-## Resultados (48 kHz, FIR de 8192, cuadrada de 100 Hz a −6 dBFS)
+---
 
-| Plugin (mix 0 %) | Crest del plugin solo | A | B | C | Null del modo C |
+## Latencia y tu DAW
+
+El filtro necesita "ver el futuro" para deshacer la fase, así que añade latencia: con 8192 muestras, unas 7168 (≈ 150 ms a 48 kHz). FIR se la comunica al DAW, y el DAW la compensa (PDC): la pista suena alineada con las demás.
+
+- **Sirve para mezclar y masterizar.** No sirve para tocar o grabar en directo a través de FIR.
+- Si comparas con una copia de la pista sin FIR, el DAW tiene que compensar ambas. En la mayoría (Reaper, Cubase, Ableton, Logic) es automático.
+- Una longitud menor reduce la latencia, pero corrige peor los graves.
+
+---
+
+## Preguntas frecuentes
+
+**¿Afecta al sonido del plugin cuando el mix no está a 0?**
+FIR corrige exactamente el plugin a 0 %. Con más mix, la parte procesada recibe la señal ya filtrada, con un poco de pre-ringing. En la práctica suele seguir sonando mejor, pero ya no es exacto.
+
+**¿Se guarda todo con el proyecto?**
+Sí: el plugin, su estado, la medida, los ajustes y los macros. Al abrir el proyecto FIR recalcula el filtro sin volver a medir.
+
+**¿Cuánta CPU usa?**
+La del plugin más una convolución por canal. Con 8192 muestras es poco; con 65536, bastante más.
+
+**Muevo un parámetro del plugin y no pasa nada en FIR.**
+Si ese parámetro cambia la fase (frecuencias de corte, oversampling), la píldora pasará a Re-learn en un par de segundos. Si no la cambia (ganancia, umbral), no hace falta volver a medir.
+
+**El plugin no aparece en la lista.**
+Pulsa Escanear… otra vez. Si su escaneo falla, FIR lo marca como fallido y sigue con los demás.
+
+---
+
+## Limitaciones
+
+- La corrección solo es exacta con el mix al 0 %.
+- Añade latencia (casi toda la longitud del filtro): no sirve para directo.
+- Lo que el plugin elimina no se recupera. Por ejemplo, lo que corta el filtro de su oversampling: por eso con Free Clip 2 el null se queda en unos −50 dB.
+- Los modos A y B no corrigen el color tonal; solo el C deja un EQ con ganancia totalmente transparente.
+- Solo se corrigen los caminos L→L y R→R; los plugins M/S no se corrigen del todo.
+- Plugins no lineales o que varían con el tiempo no se pueden corregir con un filtro.
+- La ventana tiene el tamaño fijo del plugin en la pestaña PLUG-IN, aunque su interfaz sea redimensionable.
+- Cambiar de modo, de A/B o de longitud puede producir un pequeño clic.
+- Probado solo en Windows con VST3. La compensación de latencia, a nivel de muestra, en un DAW real y la versión de macOS/AU están pendientes de probar.
+
+---
+
+## Resultados medidos
+
+48 kHz, filtro de 8192 muestras, cuadrada de 100 Hz. Crest factor de la cuadrada (0 dB = perfecta) con el plugin a mix 0 %:
+
+| Plugin | Plugin solo | A | B | C | Null del modo C |
 |---|---|---|---|---|---|
 | OTT | 4.90 dB | 0.02 | 0.01 | 0.00 | −108 dB |
 | Free Clip 2, oversampling 4× | 3.70 dB | 0.37 | 0.22 | 0.08 | −52 dB |
 | kHs 3-Band EQ, +4.8 / 0 / −4.8 dB | 1.13 dB | 1.71 | 1.09 | 0.00 | −67 dB |
-| Pro-MB, Pro-L 2, Pro-Q 3, Saturn 2, kHs Gain (transparentes) | 0.00 dB | 0.00 | 0.00 | 0.00 | < −150 dB |
+| Pro-MB, Pro-L 2, Pro-Q 3, Saturn 2, kHs Gain (ya transparentes) | 0.00 dB | 0.00 | 0.00 | 0.00 | < −150 dB |
 
-- **Latencia:** la medida coincide a la muestra con la reportada en todos (Pro-L 2: 3115; Pro-MB: 960).
-- **Free Clip 2 con In Gain al máximo:** sale "no lineal" (+8.7 dB).
-- **kHs Stereo al 600 %:** sale una fuga de −2.9 dB.
+- La latencia medida coincide a la muestra con la que declara cada plugin (Pro-L 2: 3115; Pro-MB: 960).
+- Free Clip 2 con In Gain al máximo da "No lineal", como debe.
+- kHs Stereo al 600 % da "Fuga L↔R".
 
-## Limitaciones
+Las marcas citadas pertenecen a sus dueños. Se mencionan solo como resultados de prueba; FIR no tiene relación con ellas.
 
-- La corrección solo es exacta con el mix al 0 %. Con wet > 0, el procesado no lineal del plugin recibe la señal ya prefiltrada, con pre-ringing.
-- La latencia "negativa" depende del PDC del DAW. No sirve para monitorizar en directo: el FIR añade casi toda su longitud como latencia (7168 muestras con N = 8192).
-- Lo que el plugin elimina no se recupera. Por ejemplo, el contenido por encima del corte de su oversampling: por eso Free Clip 2 se queda en unos −50 dB de null.
-- Los modos A y B no corrigen la magnitud. En un EQ con ganancia, solo el C deja la cuadrada intacta.
-- Solo se corrigen los caminos L→L y R→R. Un plugin M/S mezcla canales y su corrección no es exacta; FIR avisa.
-- Un plugin con el mix a 0 que no sea lineal o varíe en el tiempo (saturación, modulación, ruido) no se puede corregir con un filtro; FIR avisa.
-- AU solo se compila y se prueba en macOS. Hasta ahora solo se ha compilado y probado en Windows (VST3).
-- El A/B y los cambios de FIR pueden dar un clic al conmutar.
+---
+
+## Para desarrolladores
+
+**Cómo funciona:**
+1. FIR crea una segunda instancia del plugin con su mismo estado y el mix a 0, y le pasa un barrido logarítmico (método de Farina) a −18 y −30 dBFS, por cada canal. Si los dos volúmenes dan resultados distintos, el plugin no es lineal; si hay energía de un canal en el otro, hay fuga.
+2. De la respuesta al impulso H quita la latencia pura y diseña un filtro G = conj(H)·W, con W = 1 (A), 1/|H| (B) o 1/(|H|² + ε) (C), donde ε limita el boost. |H| se suaviza en 1/6 de octava.
+3. El filtro se desplaza N − N/8 muestras para hacerlo causal, se le aplica una ventana y se carga en una convolución particionada sin latencia, delante del plugin.
+4. La ganancia se iguala con ruido rosa y la cuadrada de prueba.
+
+**Estructura:**
+
+| Archivo | Contenido |
+|---|---|
+| [src/Dsp.h](src/Dsp.h) | DSP sin dependencias: FFT, barrido, deconvolución, diseño del filtro, métricas, LUFS. |
+| [src/Measure.h](src/Measure.h) | Hilo de medida y análisis sobre la segunda instancia. |
+| [src/Plugin.cpp](src/Plugin.cpp) | Host de plugins y procesador de audio. |
+| [src/Ui.h](src/Ui.h) | Interfaz. |
+| [scanner/Scanner.cpp](scanner/Scanner.cpp) | Escáner de plugins fuera de proceso. |
+| [prototype/phaselock_proto.py](prototype/phaselock_proto.py) | Prototipo en Python/numpy de la matemática. |
+| [CONTEXTO.md](CONTEXTO.md) | Notas internas: hilos, estado, decisiones. |
+
+El código interno, los targets de CMake y las clases todavía se llaman *PhaseLock*, el nombre original del proyecto.
+
+**Tests y herramientas:**
+```
+cmake --build build --config Release --target dsp_test && build/Release/dsp_test
+python prototype/phaselock_proto.py
+```
+- `phaselock_real "<ruta.vst3>" [mix|none] [Nombre=valor…] [--list]` mide un plugin real fuera de línea con el mismo código que el plugin.
+- `phaselock_shots <carpeta>` regenera las capturas de `docs/`; necesita OTT y kHs 3-Band EQ instalados.
+
+---
 
 ## Licencia
 
-[PolyForm Noncommercial 1.0.0](LICENSE.md). Puedes usar, estudiar, modificar y compartir el código para cualquier fin **no comercial**: uso personal, investigación, educación, hobby u organizaciones sin ánimo de lucro. No puedes usarlo para hacer o vender un producto comercial. Si te interesa un uso comercial, escribe al autor.
+FIR es **código abierto para la comunidad**: puedes leerlo, aprender de él, modificarlo, usarlo en tus canciones (también en las que vendas) y compartir tus cambios. Lo que **no** puedes es tomar este código, o una versión modificada, y convertirlo en un producto o servicio comercial.
 
-FIR usa JUCE, que tiene su propia licencia: AGPLv3 o licencia comercial, con un plan gratuito para ingresos pequeños. La AGPLv3 no admite restricciones como "no comercial". Por eso, si distribuyes binarios, tienes que hacerlo con una licencia de JUCE comercial o gratuita, no con la AGPL.
+Formalmente se publica bajo la [PolyForm Noncommercial 1.0.0](LICENSE.md), más un permiso adicional (al principio de LICENSE.md): puedes usar FIR como herramienta para crear audio con cualquier fin, también comercial. Lo que limita la licencia es el software, no la música que hagas con él. Para un uso comercial del código, abre un issue y lo hablamos.
+
+FIR usa [JUCE](https://juce.com), que tiene su propia licencia (AGPLv3 o comercial, con un plan gratuito). La AGPLv3 no admite restricciones como "no comercial". Por eso, quien distribuya binarios de FIR debe hacerlo con una licencia de JUCE comercial o gratuita, no con la AGPL.

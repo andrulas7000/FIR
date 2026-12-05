@@ -13,7 +13,7 @@ FetchContent_MakeAvailable(JUCE)
 
 # The two codes make the plugin ID: changing them orphans PhaseLock in saved projects.
 juce_add_plugin(PhaseLock
-    COMPANY_NAME "AudioLiveLooper"
+    COMPANY_NAME "FIR"
     PLUGIN_MANUFACTURER_CODE Lvlp
     PLUGIN_CODE Phlk
     PRODUCT_NAME "FIR"

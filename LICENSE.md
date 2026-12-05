@@ -1,5 +1,9 @@
 Required Notice: Copyright (c) 2026 andrulas7000 (https://github.com/andrulas7000/FIR)
 
+## Additional Permission
+
+In addition to the license below, the licensor grants you permission to run the software, modified or not, as a tool to create, process, mix or master audio for any purpose, including commercial purposes. Audio you make with the software is yours. This permission does not cover selling, licensing or otherwise distributing the software or any work based on its code for a commercial purpose.
+
 # PolyForm Noncommercial License 1.0.0
 
 <https://polyformproject.org/licenses/noncommercial/1.0.0>

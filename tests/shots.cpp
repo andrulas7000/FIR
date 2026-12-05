@@ -57,13 +57,17 @@ int main (int argc, char* argv[])
 
     std::unique_ptr<AudioProcessorEditor> base (proc->createEditor());
     auto& ed = dynamic_cast<Editor&> (*base);
-    ed.setSize (1080, 720);
+    ed.setVisible (true); // the plugin's own editor needs a window to draw into
+    ed.addToDesktop (ComponentPeer::windowHasTitleBar);
 
-    shot (ed, dir.getChildFile ("browser.png")); // empty state: browser open
+    shot (ed, dir.getChildFile ("browser.png")); // empty state: PLUG-IN tab, browser open
 
     proc->loadChild (ott);
+    pump (1500);
+    if (SystemStats::getEnvironmentVariable ("FIR_HOLD", {}).isNotEmpty())
+        pump (8000); // lets a real screen grab see the plugin's native window (snapshots can't)
     learnAndWait (*proc);
-    ed.showBrowser (false);
+    ed.showTab (1);
     shot (ed, dir.getChildFile ("ott-modo-b.png"));
 
     proc->setMacro (0, autoMixParam (*proc->child));
