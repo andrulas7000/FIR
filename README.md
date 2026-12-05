@@ -275,4 +275,8 @@ En la práctica:
 - **Puedes** estudiar el código, modificarlo y compartirlo.
 - **Si distribuyes** FIR o cualquier programa que use su código, modificado o no, gratis o de pago, tienes que publicar el código fuente completo bajo la misma GPLv3 y mantener este aviso de copyright. Nadie puede meter este código en un producto cerrado.
 
+**Nota sobre la licencia:**
+No encuentro justo el hecho de cerrar/no hacer disponible el código de un plugin cuyo contenido no lo hice enteramente yo. Más allá de que estamos viviendo en una época revolucionaria en la ingeniería de sistemas, cualquier pudiera haber hecho este plug-in con su LLM de confianza, sin ni siquiera entender cual es el proceso detrás. 
+Por eso, me parece valioso el hecho de que se puedan materializar cualquier idea o herramienta que necesitemos, y nos ayudemos sin privar a los otros de estas herramientas.
+
 FIR usa [JUCE](https://juce.com) bajo su licencia AGPLv3, que es compatible con la GPLv3. Al combinarlos, los binarios distribuidos quedan además sujetos a la AGPLv3. Si alguien prefiere no hacerlo, necesita una licencia comercial de JUCE.
