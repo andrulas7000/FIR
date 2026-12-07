@@ -74,10 +74,10 @@ Copia el bundle `FIR.vst3` entero: dentro va `FIRScanner`, el programa que escan
 ## Primeros pasos (5 minutos)
 
 1. **Inserta FIR** en la pista, en lugar del plugin que quieres corregir.
-2. **Escanea tus plugins (solo la primera vez).** FIR abre su navegador de plugins. Pulsa **Escanear…**, y en la ventana que aparece (en inglés), **Options… → Scan for new or updated VST3 plug-ins**. Cada plugin se escanea en un proceso aparte, así que si alguno falla, tu DAW no se cae.
+2. **Escanea tus plugins (solo la primera vez).** La lista de plugins está siempre a la izquierda. Pulsa **Escanear…**, y en la ventana que aparece (en inglés), **Options… → Scan for new or updated VST3 plug-ins**. Cada plugin se escanea en un proceso aparte, así que si alguno falla, tu DAW no se cae.
 
-   ![Navegador de plugins](docs/browser.png)
-3. **Carga el plugin.** Búscalo por nombre y haz doble clic (o **Cargar**). Se abre la pestaña **PLUG-IN** con su interfaz de siempre. Ajústalo como quieras.
+   ![Lista de plugins](docs/browser.png)
+3. **Carga el plugin.** Búscalo por nombre en la lista y haz doble clic (o **Cargar**). La pestaña **PLUG-IN** muestra su interfaz de siempre. Ajústalo como quieras.
 4. **Mídelo.** Ve a la pestaña **CORRECCIÓN**. En **1 · MEDIDA**, comprueba que el desplegable de mix señala el parámetro de dry/wet del plugin y pulsa **Learn**. Tarda unos segundos y el audio no se corta.
 5. **Comprueba el resultado.** La línea roja (corregida) debe parecerse a la gris (original). La píldora de arriba debe decir **Corrección OK**.
 
@@ -87,12 +87,15 @@ Si después cambias algo en el plugin que afecte a su fase (bandas, oversampling
 
 ## La interfaz, pieza a pieza
 
+### Lista de plugins (izquierda)
+
+Siempre visible. Arriba, el buscador (por nombre o fabricante) y **Escanear…**; abajo, **Cargar**. El plugin cargado aparece resaltado. Para cambiar de plugin, haz doble clic en otro.
+
 ### Barra superior
 
 | Elemento | Qué hace |
 |---|---|
-| **PLUG-IN** / **CORRECCIÓN** | Las dos pestañas principales. |
-| Botón con el nombre del plugin | Abre el navegador para cambiar de plugin. |
+| **PLUG-IN · *nombre*** / **CORRECCIÓN** | Las dos pestañas principales. La primera lleva el nombre del plugin cargado. |
 | Píldora de estado | Muestra el estado en una palabra. Pasa el ratón por encima para ver el detalle: latencias, linealidad, fuga entre canales. |
 | **Macros** | Abre el panel de macros. |
 
@@ -102,16 +105,16 @@ Muestra la interfaz original del plugin cargado, como si lo hubieras insertado d
 
 ### Pestaña CORRECCIÓN
 
-Se lee de izquierda a derecha, en el orden en que se usa.
+Arriba, una caja con los controles, que se lee de izquierda a derecha en el orden en que se usa (1 · MEDIDA a 4 · COMPARAR). En el centro, las tres gráficas a la vez. Abajo, la barra de estado.
 
-**La pantalla grande** tiene tres vistas:
-- **Onda:** una cuadrada de 100 Hz pasada por tres caminos. Gris: la original. Ámbar: el plugin solo. Roja: el plugin con la corrección. Arriba a la derecha están el *crest factor* de cada una (cuánto sobresale el pico respecto al nivel medio; una cuadrada perfecta tiene 0 dB) y el *null* (cuánto se parece a la original; cuanto más negativo, mejor).
-- **Fase:** el desplazamiento de fase de cada frecuencia, sin contar la latencia. Una línea plana en 0 es fase perfecta.
-- **Retardo de grupo:** cuánto se retrasa cada frecuencia respecto a las demás, en milisegundos.
+**Las gráficas:**
+- **Onda** (arriba): una cuadrada de 100 Hz pasada por tres caminos. Gris: la original. Ámbar: el plugin solo. Roja: el plugin con la corrección. En la esquina están el *crest factor* de cada una (cuánto sobresale el pico respecto al nivel medio; una cuadrada perfecta tiene 0 dB) y el *null* (cuánto se parece a la original; cuanto más negativo, mejor).
+- **Fase** (abajo a la izquierda): el desplazamiento de fase de cada frecuencia, sin contar la latencia. Una línea plana es fase perfecta. Arriba a la derecha, el rango en grados.
+- **Retardo de grupo** (abajo a la derecha): cuánto se retrasa cada frecuencia respecto a las demás, en milisegundos.
 
-![Vista de fase con el modo C](docs/eq-modo-c.png)
+![Un EQ en modo C](docs/eq-modo-c.png)
 
-*Vista de fase con un EQ. La curva ámbar es la fase del EQ; la roja, la cadena corregida (plana). La zona sombreada es donde el modo C no puede compensar todo porque llegó al límite de boost (ver [Qué modo elegir](#qué-modo-elegir)).*
+*Un EQ en modo C. En la fase, la curva ámbar es la del EQ y la roja, la de la cadena corregida (plana). La zona sombreada es donde el modo C no puede compensar todo porque llegó al límite de boost (ver [Qué modo elegir](#qué-modo-elegir)).*
 
 **1 · MEDIDA**
 - **Mix:** el parámetro de dry/wet del plugin. FIR lo pone a 0 % en una copia interna del plugin para medirlo. *Auto* lo busca por nombre (dry/wet, mix, wet, blend, amount, depth). Si no lo encuentra, elígelo de la lista. Si el plugin no tiene mix y ya está "sin efecto", elige *ya está a 0*.
@@ -120,7 +123,7 @@ Se lee de izquierda a derecha, en el orden en que se usa.
 
 **2 · CORRECCIÓN**
 - **A / B / C / Off:** el modo de corrección; ver [Qué modo elegir](#qué-modo-elegir).
-- **Longitud** (1024 a 65536 muestras): la precisión del filtro. Más largo corrige mejor los graves, pero añade más latencia. 8192 va bien casi siempre; súbela si la corrección se queda corta en graves.
+- **Longitud** (1024 a 65536 muestras): la precisión del filtro. Más largo corrige mejor los graves, pero añade más latencia. 8192 es una opción segura. Si quieres menos latencia, bájala mientras la línea roja no cambie (ver [Resultados medidos](#resultados-medidos)); súbela si la corrección se queda corta en graves.
 - **RMS / Pico / LUFS:** cómo iguala FIR el volumen de la cadena corregida con el original. RMS (por defecto) sirve para casi todo.
 
 **3 · NIVEL**
@@ -130,7 +133,7 @@ Se lee de izquierda a derecha, en el orden en que se usa.
 **4 · COMPARAR**
 - **Plugin solo:** escucha el plugin sin corregir, con el mismo volumen y la misma latencia, para comparar a ciegas.
 
-**ESTADO**
+**ESTADO** (barra inferior)
 - **Latencia:** la total que FIR comunica al DAW (plugin + filtro).
 - **Plugin:** la latencia que el plugin dice tener y la que FIR ha medido.
 - **FIR:** la latencia que añade el filtro.
@@ -217,14 +220,51 @@ Pulsa Escanear… otra vez. Si su escaneo falla, FIR lo marca como fallido y sig
 
 ## Resultados medidos
 
-48 kHz, filtro de 8192 muestras, cuadrada de 100 Hz. Crest factor de la cuadrada (0 dB = perfecta) con el plugin a mix 0 %:
+48 kHz, filtro de 8192 muestras, cuadrada de 100 Hz. Crest factor de la cuadrada (0 dB = perfecta) con el plugin a mix 0 % (o sin efecto):
 
 | Plugin | Plugin solo | A | B | C | Null del modo C |
 |---|---|---|---|---|---|
 | OTT | 4.90 dB | 0.02 | 0.01 | 0.00 | −108 dB |
 | Free Clip 2, oversampling 4× | 3.70 dB | 0.37 | 0.22 | 0.08 | −52 dB |
 | kHs 3-Band EQ, +4.8 / 0 / −4.8 dB | 1.13 dB | 1.71 | 1.09 | 0.00 | −67 dB |
-| Pro-MB, Pro-L 2, Pro-Q 3, Saturn 2, kHs Gain (ya transparentes) | 0.00 dB | 0.00 | 0.00 | 0.00 | < −150 dB |
+| Pro-MB, fase mínima, 3 bandas (340 Hz / 3.8 kHz) | 4.10 dB | 0.00 | 0.00 | 0.00 | −143 dB |
+| Saturn 2, 3 bandas (340 Hz / 2.9 kHz), mix 0 % | 4.19 dB | 0.00 | 0.00 | 0.00 | −142 dB |
+| Pro-MB y Saturn 2 por defecto (1 banda), Pro-L 2, Pro-Q 3, kHs Gain (ya transparentes) | 0.00 dB | 0.00 | 0.00 | 0.00 | < −150 dB |
+
+### Ajustes de prueba por plugin
+
+Ajustes para comprobar FIR con cada plugin. "Mix" es lo que hay que elegir en **1 · MEDIDA**. Todo medido con `phaselock_real`, salvo lo marcado como *sin probar*.
+
+| Plugin | Ajuste | Mix en FIR | Resultado esperado |
+|---|---|---|---|
+| **OTT** | Por defecto, Depth al 0 %. | Auto (Depth) | Crest 4.90 → 0.00 dB. El caso de referencia. |
+| **Pro-MB** | Processing Mode **Minimum Phase**, 3 bandas activas, crossovers a 340 Hz y 3.8 kHz, Range a 0 dB. | *ya está a 0* | Crest 4.10 → 0.00 dB. |
+| **Pro-MB** (control) | Igual, pero en **Linear Phase**. | *ya está a 0* | Crest 0.00 sin FIR: no hay nada que corregir; FIR solo añade latencia. Si cambia algo, el problema es de FIR. |
+| **Pro-MB** (control) | Igual, pero en **Dynamic Phase**. | *ya está a 0* | Transparente sin compresión: su fase solo cambia cuando comprime. |
+| **Saturn 2** | 3 bandas, crossovers a 340 Hz y 2.9 kHz. | Auto (Mix) | Crest 4.19 → 0.00 dB. Aunque el mix esté al 0 %, la señal pasa por los crossovers. Con Drive a 0 (en vez de mix 0) da **No lineal**: los estilos colorean aunque no haya drive. |
+| **Free Clip 2** | Oversampling 4×, In Gain sin pasar el umbral. | Auto | Crest 3.70 → 0.08 dB, null −52 dB (lo que corta el filtro del oversampling no se recupera). Con In Gain al máximo da **No lineal**. |
+| **Ozone 12 Dynamics** | Mix de cada banda al 0 %. | *ya está a 0* | Transparente: Ozone saca el dry antes del crossover. Con el mix al 100 % comprime incluso a −18 dBFS y da **No lineal**. |
+| **Ozone 12 Imager** | Width de la banda 1 al +100 %. | *ya está a 0* | **Fuga L↔R** (−9.5 dB): prueba del aviso, no hay nada que corregir. |
+| **kHs 3-Band EQ** / **Pro-Q 4** | Ver arriba. | *ya está a 0* | Caso EQ: modo B para mantener el color, modo C para quitarlo. |
+| Waves C6 / C4, Linear Phase MB, SSL E-Channel, API 550 | *Sin probar.* C6/C4: Range de las bandas a 0. Linear Phase MB: control como Pro-MB Linear Phase. SSL/API: EQ ajustado y la emulación analógica apagada (si no, **No lineal**). | *ya está a 0* | C6/C4 deberían comportarse como Pro-MB en fase mínima. |
+| Decapitator | *Sin probar.* Mix al 0 %. | Auto (Mix) | Depende de si su dry pasa por el oversampling. |
+| Doubler, MicroShift, chorus, S1 | No merece la pena: modulan, retrasan a propósito o mezclan L↔R. | — | **No lineal** o **Fuga L↔R**. |
+| Ableton Multiband Dynamics | No se puede cargar: es un dispositivo de Live, no un VST. | — | — |
+| Cubase MultibandCompressor | El *Cubase Plug-in Set* no carga fuera de Cubase. | — | — |
+
+### ¿Y con un EQ que ya tiene modo de fase lineal?
+
+Pro-Q 4 con una campana de +6 dB a 165 Hz. FIR en modo B sobre Pro-Q en **Zero Latency** da el mismo resultado que el modo **Linear Phase** del propio Pro-Q, con menos latencia si eliges bien la longitud:
+
+| Configuración | Crest de la cuadrada | Latencia total |
+|---|---|---|
+| Pro-Q 4 Zero Latency, solo | 3.08 dB | 0 |
+| Pro-Q 4 Linear Phase (resolución Medium) | 0.55 dB | 5120 |
+| Zero Latency + FIR, N = 8192 (por defecto) | 0.55 dB | 7168 |
+| Zero Latency + FIR, N = 4096 | 0.55 dB | **3584** |
+| Zero Latency + FIR, N = 2048 | 0.63 dB | **1792** |
+
+Con la campana a 2.7 kHz basta N = 1024: **896 muestras** (19 ms), con el modo C perfecto (crest 0.01 dB, null −67 dB). El modo de fase lineal de un plugin tiene una latencia fija, pensada para el peor caso: los graves. FIR solo necesita la que pide la corrección concreta, y cuanto más agudos son los filtros, más corta es. **Truco:** baja la longitud mientras la línea roja siga igual; la primera que la empeore es demasiado corta.
 
 - La latencia medida coincide a la muestra con la que declara cada plugin (Pro-L 2: 3115; Pro-MB: 960).
 - Free Clip 2 con In Gain al máximo da "No lineal", como debe.
@@ -261,7 +301,7 @@ El código interno, los targets de CMake y las clases todavía se llaman *PhaseL
 cmake --build build --config Release --target dsp_test && build/Release/dsp_test
 python prototype/phaselock_proto.py
 ```
-- `phaselock_real "<ruta.vst3>" [mix|none] [Nombre=valor…] [--list]` mide un plugin real fuera de línea con el mismo código que el plugin.
+- `phaselock_real "<ruta.vst3>" [mix|none] [Nombre=valor…] [--list]` mide un plugin real fuera de línea con el mismo código que el plugin. Los valores van normalizados de 0 a 1. Variables de entorno: `FIR_N=4096` cambia la longitud del filtro; `FIR_PICK=<nombre>` elige un plugin dentro de un shell, y `FIR_PICK=?` los lista.
 - `phaselock_shots <carpeta>` regenera las capturas de `docs/`; necesita OTT y kHs 3-Band EQ instalados.
 
 ---

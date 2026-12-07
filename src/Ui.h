@@ -1,14 +1,15 @@
 // FIR editor, included at the end of Plugin.cpp.
-// Top bar: wordmark, two tabs (PLUG-IN = the child's own editor, CORRECCIÓN = measurement and correction),
-// plugin chooser, status, macros. Browser and macros open as overlay panels.
+// Left: plugin browser, always visible. Right: top bar (wordmark, PLUG-IN / CORRECCIÓN tabs, status, macros) over
+// either the child's own editor or the correction page: control strip, three plots, status bar. Macros open as an overlay.
 #pragma once
 
 namespace ui
 {
-// Browns and reds: corrected signal = red, plugin solo = amber, original = warm grey.
-const Colour bgTop { 0xff2b1d18 }, bgBottom { 0xff140c0a }, panel { 0xff261914 }, raised { 0xff3a271f },
-    text { 0xfff2e4d8 }, dim { 0xffa88d7c }, faint { 0xff5e463b },
-    accent { 0xffe8483f }, amber { 0xffe0a35a }, grey { 0xffa99a8e }, warn { 0xfff0b54a }, bad { 0xffff3d3d }, good { 0xff9cc46b };
+// Muted browns, red accent: corrected signal = red, plugin solo = amber, original = warm grey.
+const Colour bgTop { 0xff261f1c }, bgBottom { 0xff110d0c }, panel { 0xff211b18 }, raised { 0xff332925 },
+    box { 0xff1e1816 }, plotBg { 0xff0f0c0b }, plotBg2 { 0xff171211 },
+    text { 0xffece5df }, dim { 0xff9e9088 }, faint { 0xff655a54 },
+    accent { 0xffe8483f }, amber { 0xffe0a35a }, grey { 0xffa39c96 }, warn { 0xfff0b54a }, bad { 0xffff3d3d }, good { 0xff9cc46b };
 
 inline Font font (float h, bool bold = false) { return Font (FontOptions (h, bold ? Font::bold : Font::plain)); }
 
@@ -40,7 +41,7 @@ struct Look : LookAndFeel_V4
         using namespace ui;
         setColour (ResizableWindow::backgroundColourId, bgBottom);
         setColour (ComboBox::textColourId, text);
-        setColour (PopupMenu::backgroundColourId, Colour (0xff2a1c17));
+        setColour (PopupMenu::backgroundColourId, Colour (0xff251e1b));
         setColour (PopupMenu::textColourId, text);
         setColour (PopupMenu::highlightedBackgroundColourId, accent.withAlpha (0.22f));
         setColour (PopupMenu::highlightedTextColourId, text);
@@ -117,7 +118,7 @@ struct Look : LookAndFeel_V4
         g.strokePath (p, PathStrokeType (1));
     }
 
-    Font getTextButtonFont (TextButton& b, int) override { return b.getProperties()["tab"] ? ui::font (15.0f, true) : ui::font (13.5f); }
+    Font getTextButtonFont (TextButton& b, int) override { return b.getProperties()["tab"] ? ui::font (13.5f, true) : ui::font (13.5f); }
 
     void drawComboBox (Graphics& g, int w, int h, bool, int, int, int, int, ComboBox& box) override
     {
@@ -257,64 +258,54 @@ struct Pill : Component, SettableTooltipClient
 };
 
 //==============================================================================
-// The big display: test square (original / plugin solo / corrected), excess phase or group delay.
+// Verification area, all at once: the test square on top (original / plugin solo / corrected, stats in the corner),
+// excess phase and group delay below.
 struct Display : Component
 {
     std::shared_ptr<Analysis> a;
     String message;
-    int view = 0;
-    TextButton tabs[3] { TextButton ("Onda"), TextButton ("Fase"), TextButton ("Retardo de grupo") };
 
-    Display()
+    static void caption (Graphics& g, Rectangle<int> r, const String& title, const String& right, Colour rightColour = ui::faint)
     {
-        for (int i = 0; i < 3; ++i)
-        {
-            tabs[i].setConnectedEdges ((i > 0 ? Button::ConnectedOnLeft : 0) | (i < 2 ? Button::ConnectedOnRight : 0));
-            tabs[i].onClick = [this, i] { setView (i); };
-            addAndMakeVisible (tabs[i]);
-        }
-        tabs[0].setTooltip ("Cuadrada de 100 Hz: original (gris), plugin solo (ámbar), corregida (rojo)"_u);
-        tabs[1].setTooltip ("Fase en exceso (sin la latencia pura) del plugin y de la cadena corregida"_u);
-        tabs[2].setTooltip ("Retardo de grupo del plugin y de la cadena corregida");
-        setView (0);
-    }
-
-    void setView (int v)
-    {
-        view = v;
-        for (int i = 0; i < 3; ++i)
-            tabs[i].setToggleState (i == v, dontSendNotification);
-        repaint();
-    }
-
-    void resized() override
-    {
-        auto r = getLocalBounds().reduced (12).removeFromTop (26);
-        for (auto& t : tabs)
-            t.setBounds (r.removeFromLeft (&t == &tabs[2] ? 130 : 70));
+        g.setFont (ui::font (10.5f, true));
+        g.setColour (ui::dim);
+        g.drawText (title, r, Justification::centredLeft);
+        g.setFont (ui::font (10.5f));
+        g.setColour (rightColour);
+        g.drawText (right, r, Justification::centredRight);
     }
 
     void paint (Graphics& g) override
     {
         auto bounds = getLocalBounds().toFloat();
-        g.setGradientFill (ColourGradient (Colour (0xff120b09), 0, 0, Colour (0xff0a0605), 0, bounds.getHeight(), false));
-        g.fillRoundedRectangle (bounds, 10);
+        g.setColour (ui::box);
+        g.fillRoundedRectangle (bounds, 8);
         g.setColour (Colours::white.withAlpha (0.06f));
-        g.drawRoundedRectangle (bounds.reduced (0.5f), 10, 1);
+        g.drawRoundedRectangle (bounds.reduced (0.5f), 8, 1);
 
-        auto plot = getLocalBounds().reduced (16).withTrimmedTop (40).withTrimmedBottom (22).withTrimmedLeft (36).toFloat();
+        auto r = getLocalBounds().reduced (9);
+        auto wave = r.removeFromTop (r.getHeight() * 53 / 100);
+        r.removeFromTop (9);
+        auto phase = r.removeFromLeft ((r.getWidth() - 9) / 2);
+        r.removeFromLeft (9);
+        for (auto p : { wave, phase, r })
+        {
+            g.setColour (p == wave ? ui::plotBg : ui::plotBg2);
+            g.fillRoundedRectangle (p.toFloat(), 6);
+        }
         if (a == nullptr)
         {
             g.setColour (ui::dim);
             g.setFont (ui::font (16.0f));
-            g.drawFittedText (message, getLocalBounds().reduced (40), Justification::centred, 3);
+            g.drawFittedText (message, wave.reduced (40), Justification::centred, 3);
             return;
         }
-        if (view == 0)
-            drawWave (g, plot);
-        else
-            drawCurves (g, plot, view == 1);
-        drawStats (g);
+
+        caption (g, wave.reduced (10, 6).removeFromTop (16), "ONDA  ·  cuadrada 100 Hz"_u, {});
+        drawWave (g, wave.reduced (12).withTrimmedTop (64).withTrimmedBottom (14).toFloat());
+        drawStats (g, wave);
+        drawCurves (g, phase, true);
+        drawCurves (g, r, false);
     }
 
     void drawWave (Graphics& g, Rectangle<float> r)
@@ -360,14 +351,14 @@ struct Display : Component
         g.drawText ("2 periodos · 20 ms"_u, r.toNearestInt().removeFromBottom (14).translated (0, 18), Justification::centredRight);
     }
 
-    void drawCurves (Graphics& g, Rectangle<float> r, bool phase)
+    // One small log-frequency panel: plugin (amber) vs corrected chain (red). Range in the caption, no y labels.
+    void drawCurves (Graphics& g, Rectangle<int> panel, bool phase)
     {
         const auto& f = a->freqs;
         const auto& p = phase ? a->phasePlugin : a->gdPlugin;
         const auto& c = phase ? a->phaseChain : a->gdChain;
         if (f.size() < 2)
             return;
-        auto xOf = [&] (float hz) { return r.getX() + r.getWidth() * std::log (hz / f.front()) / std::log (f.back() / f.front()); };
 
         float lo = 1e9f, hi = -1e9f;
         const float clamp = phase ? 1e9f : 50.0f;
@@ -375,44 +366,38 @@ struct Display : Component
             for (float s : *v)
                 if (std::isfinite (s))
                     lo = jmin (lo, jmax (s, -clamp)), hi = jmax (hi, jmin (s, clamp));
-        const float pad = jmax (1.0f, (hi - lo) * 0.1f);
+        auto range = phase ? String (roundToInt (hi)) + " … "_u + String (roundToInt (lo)) + "°"_u
+                           : String (std::abs (lo) < 0.05f ? 0.0f : lo, 1) + " … "_u + String (hi, 1) + " ms";
+
+        bool any = false;
+        for (bool b : a->regularized)
+            any = any || b;
+        caption (g, panel.reduced (10, 6).removeFromTop (16), phase ? "FASE" : "RETARDO DE GRUPO",
+                 any ? "boost limitado (modo C)   ·   "_u + range : range, any ? ui::warn.withAlpha (0.85f) : ui::faint);
+
+        auto r = panel.reduced (10).withTrimmedTop (22).withTrimmedBottom (16).toFloat();
+        const float pad = jmax (1.0f, (hi - lo) * 0.08f);
         lo -= pad, hi += pad;
+        auto xOf = [&] (float hz) { return r.getX() + r.getWidth() * std::log (hz / f.front()) / std::log (f.back() / f.front()); };
         auto yOf = [&] (float v) { return jmap (jlimit (lo, hi, v), lo, hi, r.getBottom(), r.getY()); };
 
         // Mode C: where the boost limit kicks in.
-        bool any = false;
         for (size_t i = 0; i + 1 < f.size(); ++i)
             if (a->regularized[i])
             {
                 g.setColour (ui::warn.withAlpha (0.08f));
                 g.fillRect (Rectangle<float>::leftTopRightBottom (xOf (f[i]), r.getY(), xOf (f[i + 1]), r.getBottom()));
-                any = true;
             }
 
-        g.setFont (ui::font (11.0f));
-        for (float hz : { 50.0f, 100.0f, 200.0f, 500.0f, 1000.0f, 2000.0f, 5000.0f, 10000.0f })
+        g.setFont (ui::font (10.5f));
+        for (float hz : { 100.0f, 1000.0f, 10000.0f })
         {
             if (hz < f.front() || hz > f.back())
                 continue;
-            g.setColour (Colours::white.withAlpha (0.05f));
+            g.setColour (Colours::white.withAlpha (0.06f));
             g.drawVerticalLine ((int) xOf (hz), r.getY(), r.getBottom());
             g.setColour (ui::faint);
-            g.drawText (hz >= 1000 ? String (hz / 1000, 0) + "k" : String (hz, 0), (int) xOf (hz) - 20, (int) r.getBottom() + 4, 40, 14, Justification::centred);
-        }
-        for (int i = 0; i <= 4; ++i)
-        {
-            const float v = lo + (hi - lo) * (float) i / 4;
-            g.setColour (Colours::white.withAlpha (0.05f));
-            g.drawHorizontalLine ((int) yOf (v), r.getX(), r.getRight());
-            g.setColour (ui::faint);
-            g.drawText (phase ? String (roundToInt (v)) : String (v, 1), (int) r.getX() - 40, (int) yOf (v) - 7, 34, 14, Justification::centredRight);
-        }
-        g.setColour (ui::dim);
-        g.drawText (phase ? "grados"_u : "ms", (int) r.getX() - 40, (int) r.getY() - 22, 60, 14, Justification::left);
-        if (any)
-        {
-            g.setColour (ui::warn.withAlpha (0.85f));
-            g.drawText ("zona sombreada: boost limitado (modo C)", (int) r.getX() + 30, (int) r.getY() - 22, 300, 14, Justification::left);
+            g.drawText (hz >= 1000 ? String (hz / 1000, 0) + "k" : String (hz, 0), (int) xOf (hz) - 20, (int) r.getBottom() + 3, 40, 13, Justification::centred);
         }
 
         auto curve = [&] (const std::vector<float>& v)
@@ -426,25 +411,29 @@ struct Display : Component
         ui::glow (g, curve (c), ui::accent, 1.8f);
     }
 
-    void drawStats (Graphics& g)
+    // Discreet legend in the wave panel's top-right corner.
+    void drawStats (Graphics& g, Rectangle<int> wave)
     {
-        auto box = getLocalBounds().reduced (12).removeFromTop (70).removeFromRight (380).toFloat();
-        ui::panelBox (g, box, Colour (0xcc1c120f), 8);
-        auto rows = box.reduced (12, 8);
+        auto box = wave.reduced (8).removeFromTop (58).removeFromRight (310).toFloat();
+        g.setColour (ui::box.withAlpha (0.92f));
+        g.fillRoundedRectangle (box, 6);
+        g.setColour (Colours::white.withAlpha (0.06f));
+        g.drawRoundedRectangle (box.reduced (0.5f), 6, 1);
+        auto rows = box.reduced (10, 5);
         auto row = [&] (Colour c, const String& name, const pl::Levels& lv, const String& extra)
         {
-            auto line = rows.removeFromTop (18);
+            auto line = rows.removeFromTop (16);
             g.setColour (c);
-            g.fillEllipse (line.getX(), line.getCentreY() - 3.5f, 7, 7);
+            g.fillEllipse (line.getX(), line.getCentreY() - 3, 6, 6);
             g.setColour (ui::text);
-            g.setFont (ui::font (12.5f));
-            g.drawText (name, line.withTrimmedLeft (14).removeFromLeft (100), Justification::centredLeft);
+            g.setFont (ui::font (11.5f));
+            g.drawText (name, line.withTrimmedLeft (12).removeFromLeft (86), Justification::centredLeft);
             g.setColour (ui::dim);
-            g.drawText ("crest " + String (lv.crestDb, 2) + " dB" + extra, line.withTrimmedLeft (114), Justification::centredLeft);
+            g.drawText ("crest " + String (lv.crestDb, 2) + " dB" + extra, line.withTrimmedLeft (98), Justification::centredLeft);
         };
         row (ui::grey, "Original", a->lvOrig, {});
-        row (ui::amber, "Plugin solo", a->lvSolo, "   ·   null "_u + String (a->nullSolo, 1) + " dB");
-        row (ui::accent, "Corregido", a->lvCorr, "   ·   null "_u + String (a->nullCorr, 1) + " dB");
+        row (ui::amber, "Plugin solo", a->lvSolo, "  ·  null "_u + String (a->nullSolo, 1) + " dB");
+        row (ui::accent, "Corregido", a->lvCorr, "  ·  null "_u + String (a->nullCorr, 1) + " dB");
     }
 };
 
@@ -454,24 +443,23 @@ struct Browser : Component, private ListBoxModel
     PhaseLock& proc;
     TextEditor search;
     ListBox list { {}, this };
-    TextButton scan { "Escanear…"_u }, load { "Cargar" }, close { "Cerrar" };
+    TextButton scan { "Escanear…"_u }, load { "Cargar" };
     Array<PluginDescription> shown;
     std::function<void()> onDone;
 
     explicit Browser (PhaseLock& p) : proc (p)
     {
-        search.setTextToShowWhenEmpty ("Buscar por nombre o fabricante"_u, ui::faint);
-        search.setFont (ui::font (14.0f));
+        search.setTextToShowWhenEmpty ("Buscar plugin…"_u, ui::faint);
+        search.setFont (ui::font (13.5f));
+        search.setIndents (8, 6);
         search.onTextChange = [this] { refresh(); };
         search.onReturnKey = [this] { loadSelected(); };
-        list.setRowHeight (28);
-        load.getProperties().set ("primary", true);
-        load.setColour (TextButton::textColourOffId, ui::accent);
+        list.setRowHeight (24);
         load.onClick = [this] { loadSelected(); };
+        load.setTooltip ("Carga el plugin seleccionado (también con doble clic)");
         scan.setTooltip ("Abre el escáner; usa Options… → Scan for new or updated plug-ins. Cada archivo se escanea en un proceso aparte."_u);
         scan.onClick = [this] { openScanner(); };
-        close.onClick = [this] { setVisible (false); };
-        for (auto* c : std::initializer_list<Component*> { &search, &list, &scan, &load, &close })
+        for (auto* c : std::initializer_list<Component*> { &search, &list, &scan, &load })
             addAndMakeVisible (c);
     }
 
@@ -488,44 +476,35 @@ struct Browser : Component, private ListBoxModel
 
     void paint (Graphics& g) override
     {
-        ui::panelBox (g, getLocalBounds().toFloat().reduced (1), Colour (0xff221713), 10);
-        g.setColour (ui::text);
-        g.setFont (ui::font (15.0f, true));
-        g.drawText ("Plugins", 18, 12, 200, 22, Justification::centredLeft);
+        g.setColour (ui::box);
+        g.fillRoundedRectangle (list.getBounds().toFloat(), 6);
         if (shown.isEmpty())
         {
             g.setColour (ui::dim);
-            g.setFont (ui::font (13.5f));
+            g.setFont (ui::font (13.0f));
             g.drawFittedText (proc.host->list.getNumTypes() == 0 ? "La lista está vacía: pulsa Escanear…"_u : "Ningún resultado"_u,
-                              list.getBounds().reduced (20), Justification::centred, 2);
+                              list.getBounds().reduced (20), Justification::centred, 3);
         }
     }
 
     void resized() override
     {
-        auto r = getLocalBounds().reduced (14);
-        auto head = r.removeFromTop (26);
-        close.setBounds (head.removeFromRight (70));
-        r.removeFromTop (10);
-        search.setBounds (r.removeFromTop (30));
-        r.removeFromTop (8);
-        auto foot = r.removeFromBottom (30);
-        load.setBounds (foot.removeFromRight (110));
-        foot.removeFromRight (8);
-        scan.setBounds (foot.removeFromRight (110));
-        r.removeFromBottom (8);
+        auto r = getLocalBounds();
+        auto head = r.removeFromTop (28);
+        scan.setBounds (head.removeFromRight (84));
+        head.removeFromRight (6);
+        search.setBounds (head);
+        r.removeFromTop (6);
+        load.setBounds (r.removeFromBottom (28));
+        r.removeFromBottom (6);
         list.setBounds (r);
     }
 
     void loadSelected()
     {
         const int row = shown.size() == 1 ? 0 : list.getSelectedRow();
-        if (isPositiveAndBelow (row, shown.size()) && proc.loadChild (shown[row]))
-        {
-            setVisible (false);
-            if (onDone)
-                onDone();
-        }
+        if (isPositiveAndBelow (row, shown.size()) && proc.loadChild (shown[row]) && onDone)
+            onDone();
     }
 
     void openScanner()
@@ -546,18 +525,19 @@ struct Browser : Component, private ListBoxModel
     {
         if (! isPositiveAndBelow (row, shown.size()))
             return;
-        if (selected)
-        {
-            g.setColour (ui::accent.withAlpha (0.16f));
-            g.fillRoundedRectangle (2, 1, (float) w - 4, (float) h - 2, 5);
-        }
         auto& d = shown.getReference (row);
+        const bool loaded = proc.child != nullptr && proc.child->getPluginDescription().isDuplicateOf (d);
+        if (selected || loaded)
+        {
+            g.setColour (ui::accent.withAlpha (selected ? 0.18f : 0.08f));
+            g.fillRect (0, 0, w, h);
+        }
         g.setColour (ui::text);
-        g.setFont (ui::font (14.0f));
-        g.drawText (d.name, 12, 0, w - 170, h, Justification::centredLeft, true);
+        g.setFont (ui::font (13.0f, loaded));
+        g.drawText (d.name, 8, 0, w - 130, h, Justification::centredLeft, true);
         g.setColour (ui::dim);
         g.setFont (ui::font (12.0f));
-        g.drawText (d.manufacturerName + "  ·  "_u + d.pluginFormatName, w - 165, 0, 155, h, Justification::centredRight, true);
+        g.drawText (d.pluginFormatName + "  " + d.manufacturerName, w - 122, 0, 114, h, Justification::centredRight, true);
     }
 
     void listBoxItemDoubleClicked (int, const MouseEvent&) override { loadSelected(); }
@@ -606,7 +586,7 @@ struct Macros : Component
 
     void paint (Graphics& g) override
     {
-        ui::panelBox (g, getLocalBounds().toFloat().reduced (1), Colour (0xff221713), 10);
+        ui::panelBox (g, getLocalBounds().toFloat().reduced (1), ui::box, 10);
         g.setColour (ui::text);
         g.setFont (ui::font (15.0f, true));
         g.drawText ("Macros", 18, 12, 200, 22, Justification::centredLeft);
@@ -636,7 +616,7 @@ struct Macros : Component
 class Editor : public AudioProcessorEditor, private ChangeListener, private Timer, private ComponentListener
 {
 public:
-    static constexpr int topH = 56;
+    static constexpr int sideW = 290, topH = 48, gap = 10; // browser column, top bar, spacing
 
     explicit Editor (PhaseLock& p)
         : AudioProcessorEditor (p), proc (p),
@@ -663,11 +643,8 @@ public:
         tabs[0].setTooltip ("El plugin cargado, con su propia interfaz"_u);
         tabs[1].setTooltip ("Medida, corrección de fase y verificación"_u);
 
-        pluginBtn.onClick = [this] { showBrowser (! browser.isVisible()); };
-        pluginBtn.setTooltip ("Elegir o cambiar el plugin");
         macrosBtn.onClick = [this] { showMacros (! macros.isVisible()); };
         macrosBtn.setTooltip ("8 macros automatizables, cada uno ligado a un parámetro del plugin"_u);
-        browser.close.onClick = [this] { showBrowser (false); };
         macros.close.onClick = [this] { showMacros (false); };
         browser.onDone = [this] { refreshChild(); };
 
@@ -690,18 +667,16 @@ public:
         abAtt = std::make_unique<AudioProcessorValueTreeState::ButtonAttachment> (proc.params, "ab", ab);
         ab.setTooltip ("Escucha el plugin sin corregir, con nivel igualado y la misma latencia");
 
-        for (auto* c : std::initializer_list<Component*> { &tabs[0], &tabs[1], &pluginBtn, &macrosBtn, &pill })
+        for (auto* c : std::initializer_list<Component*> { &browser, &tabs[0], &tabs[1], &macrosBtn, &pill })
             addAndMakeVisible (c);
         for (auto* c : correctionParts)
             addChildComponent (c);
-        addChildComponent (browser);
         addChildComponent (macros);
 
         proc.addChangeListener (this);
         proc.host->list.addChangeListener (this);
         setResizable (true, true);
         browser.refresh();
-        browser.setVisible (proc.child == nullptr);
         refreshChild(); // also lays out and sizes the window
         startTimer (200);
     }
@@ -719,84 +694,75 @@ public:
     void showTab (int t)
     {
         proc.editorTab = t;
-        browser.setVisible (false);
         macros.setVisible (false);
-        update();
-    }
-
-    void showBrowser (bool show)
-    {
-        browser.setVisible (show);
-        macros.setVisible (false);
-        if (show)
-        {
-            browser.refresh();
-            browser.search.grabKeyboardFocus();
-        }
         update();
     }
 
     void showMacros (bool show)
     {
         macros.setVisible (show);
-        browser.setVisible (false);
         update();
     }
-
-    void showView (int v) { display.setView (v); }
 
     void paint (Graphics& g) override
     {
         g.setGradientFill (ColourGradient (ui::bgTop, 0, 0, ui::bgBottom, 0, (float) getHeight(), false));
         g.fillAll();
-        g.setColour (Colours::black.withAlpha (0.3f));
-        g.fillRect (0, 0, getWidth(), topH);
-        g.setColour (ui::accent.withAlpha (0.25f));
-        g.drawHorizontalLine (topH - 1, 0, (float) getWidth());
+        g.setColour (Colours::white.withAlpha (0.06f));
+        g.drawHorizontalLine (topH - 4, (float) sideW, (float) getWidth() - gap);
 
-        // Wordmark
+        // Wordmark, just left of the tabs
         g.setColour (ui::text);
-        g.setFont (ui::font (26.0f, true));
-        g.drawText ("FIR", 18, 12, 60, 30, Justification::centredLeft);
+        g.setFont (ui::font (24.0f, true));
+        g.drawText ("FIR", wordmark, Justification::centredLeft);
         g.setColour (ui::accent);
-        g.fillEllipse (68, 33, 6, 6);
+        g.fillEllipse ((float) wordmark.getX() + 46, (float) wordmark.getBottom() - 12, 6, 6);
 
         if (proc.editorTab == 0)
         {
-            if (shown == nullptr && ! browser.isVisible() && ! macros.isVisible())
+            if (shown == nullptr && ! macros.isVisible())
             {
                 g.setColour (ui::dim);
                 g.setFont (ui::font (16.0f));
-                g.drawFittedText (proc.child == nullptr ? "Elige un plugin con el botón de arriba" : "Este plugin no tiene interfaz propia",
-                                  getLocalBounds().withTrimmedTop (topH), Justification::centred, 2);
+                g.drawFittedText (proc.child == nullptr ? "Elige un plugin en la lista de la izquierda" : "Este plugin no tiene interfaz propia",
+                                  getLocalBounds().withTrimmedLeft (sideW).withTrimmedTop (topH), Justification::centred, 2);
             }
             return;
         }
 
-        // Bottom strip
-        ui::panelBox (g, strip.toFloat(), Colour (0xff1e1410), 10);
-        g.setFont (ui::font (10.5f, true));
-        for (auto& [r, t] : captions)
+        // Control strip: four numbered sections
+        auto boxFill = [&g] (Rectangle<int> r)
         {
-            g.setColour (ui::dim);
+            g.setColour (ui::panel);
+            g.fillRoundedRectangle (r.toFloat(), 8);
+            g.setColour (Colours::white.withAlpha (0.06f));
+            g.drawRoundedRectangle (r.toFloat().reduced (0.5f), 8, 1);
+        };
+        boxFill (strip);
+        g.setFont (ui::font (10.5f, true));
+        g.setColour (ui::dim);
+        for (auto& [r, t] : captions)
             g.drawText (t, r, Justification::centredLeft);
-        }
         g.setColour (Colours::white.withAlpha (0.06f));
         for (int x : dividers)
-            g.drawVerticalLine (x, (float) strip.getY() + 14, (float) strip.getBottom() - 14);
+            g.drawVerticalLine (x, (float) strip.getY() + 10, (float) strip.getBottom() - 10);
 
-        // Read-outs
-        auto rr = readouts;
-        auto line = [&] (const String& k, const String& v)
+        // Status bar
+        boxFill (status);
+        auto rr = status.reduced (14, 0);
+        auto item = [&] (const String& k, const String& v)
         {
-            auto l = rr.removeFromTop (21);
-            g.setColour (ui::dim);
-            g.setFont (ui::font (11.0f, true));
-            g.drawText (k, l.removeFromLeft (66), Justification::centredLeft);
-            g.setColour (ui::text);
+            g.setFont (ui::font (10.5f, true));
+            g.setColour (k == "ESTADO" ? ui::dim : ui::faint);
+            const int kw = GlyphArrangement::getStringWidthInt (g.getCurrentFont(), k) + 8;
+            g.drawText (k, rr.removeFromLeft (kw), Justification::centredLeft);
             g.setFont (ui::font (13.0f));
-            g.drawText (v, l, Justification::centredLeft, true);
+            g.setColour (ui::text);
+            const int vw = GlyphArrangement::getStringWidthInt (g.getCurrentFont(), v);
+            g.drawText (v, rr.removeFromLeft (vw), Justification::centredLeft, true);
+            rr.removeFromLeft (26);
         };
+        item ("ESTADO", {});
         const auto st = proc.currentSettings();
         const int D = st.length - st.length / 8;
         const double fs = proc.learned ? proc.learned->sampleRate : (proc.getSampleRate() > 0 ? proc.getSampleRate() : 48000.0);
@@ -804,45 +770,45 @@ public:
         if (proc.learned)
         {
             const int tot = proc.learned->latency() + D;
-            line ("LATENCIA", String (tot) + " · "_u + ms (tot));
-            line ("PLUGIN", String (proc.learned->latencyReported) + " rep. · "_u + String (proc.learned->latencyMeasured[0]) + " medida");
+            item ("LATENCIA", String (tot) + " · "_u + ms (tot));
+            item ("PLUGIN", String (proc.learned->latencyReported) + " rep. · "_u + String (proc.learned->latencyMeasured[0]) + " medida");
         }
         else
         {
-            line ("LATENCIA", proc.child ? String (proc.child->getLatencySamples()) + " (sin FIR)" : String ("—"_u));
-            line ("PLUGIN", "sin medir");
+            item ("LATENCIA", proc.child ? String (proc.child->getLatencySamples()) + " (sin FIR)" : String ("—"_u));
+            item ("PLUGIN", "sin medir");
         }
-        line ("FIR", "+" + String (D) + " · "_u + ms (D));
+        item ("FIR", "+" + String (D) + " · "_u + ms (D));
         auto dB = [] (double v) { return (v >= 0 ? "+" : "") + String (v, 2) + " dB"; };
-        line ("GANANCIA", proc.analysis ? dB (proc.analysis->gainDb) : String ("—"_u));
+        item ("GANANCIA", proc.analysis ? dB (proc.analysis->gainDb) : String ("—"_u));
     }
 
     void resized() override
     {
         auto r = getLocalBounds();
-        auto top = r.removeFromTop (topH).reduced (16, 12);
-        top.removeFromLeft (70);
-        tabs[0].setBounds (top.removeFromLeft (86).expanded (0, 12).withTrimmedTop (12));
-        tabs[1].setBounds (top.removeFromLeft (124).expanded (0, 12).withTrimmedTop (12));
-        top.removeFromLeft (16);
-        macrosBtn.setBounds (top.removeFromRight (84));
-        top.removeFromRight (8);
-        pluginBtn.setBounds (top.removeFromLeft (jmin (240, top.getWidth() - 160)));
-        top.removeFromLeft (12);
-        pill.setBounds (top.removeFromRight (jmin (180, top.getWidth())));
+        browser.setBounds (r.removeFromLeft (sideW).reduced (gap).withTrimmedRight (0));
+        r.removeFromRight (gap);
+
+        auto top = r.removeFromTop (topH).withTrimmedBottom (6).withTrimmedTop (4);
+        wordmark = top.removeFromLeft (70);
+        for (auto& t : tabs)
+            t.setBounds (top.removeFromLeft (GlyphArrangement::getStringWidthInt (ui::font (13.5f, true), t.getButtonText()) + 28));
+        macrosBtn.setBounds (top.removeFromRight (90).withSizeKeepingCentre (90, 28));
+        top.removeFromRight (gap);
+        const int pw = jlimit (0, 170, top.getWidth());
+        pill.setBounds (top.removeFromRight (pw).withSizeKeepingCentre (pw, 28));
 
         if (shown != nullptr)
-            shown->setTopLeftPosition ((getWidth() - shown->getWidth()) / 2, topH);
+            shown->setTopLeftPosition (sideW, topH);
 
-        auto over = r.reduced (16, 12);
+        auto over = r.withTrimmedBottom (gap);
         if (proc.editorTab == 1)
         {
             corrSize = { getWidth(), getHeight() };
-            layoutStrip (r);
+            layoutCorrection (r);
             over = display.getBounds();
         }
-        browser.setBounds (over.reduced (8).withSizeKeepingCentre (jmin (460, over.getWidth() - 24), over.getHeight() - 16));
-        macros.setBounds (over.reduced (8));
+        macros.setBounds (over);
     }
 
 private:
@@ -850,7 +816,7 @@ private:
     Look look;
     TooltipWindow tips { this, 500 };
     TextButton tabs[2] { TextButton ("PLUG-IN"), TextButton ("CORRECCIÓN"_u) };
-    TextButton pluginBtn, learnBtn { "Learn" }, macrosBtn { "Macros" };
+    TextButton learnBtn { "Learn" }, macrosBtn { "Macros" };
     ComboBox mixBox, methodBox, lengthBox;
     Pill pill;
     Display display;
@@ -863,16 +829,15 @@ private:
     std::unique_ptr<AudioProcessorValueTreeState::ButtonAttachment> abAtt;
     const std::vector<Component*> correctionParts { &display, &mixBox, &methodBox, &learnBtn, &mode, &lengthBox, &gainMode, &gmax, &trim, &ab };
     Component::SafePointer<AudioProcessorEditor> shown; // the plugin's editor, child of this one
-    AudioPluginInstance* lastChild = nullptr;
-    Point<int> corrSize { 1120, 720 };
-    Rectangle<int> strip, readouts;
+    Point<int> corrSize { 1060, 760 };
+    Rectangle<int> wordmark, strip, status;
     std::vector<std::pair<Rectangle<int>, String>> captions;
     std::vector<int> dividers;
 
     // Shows the current tab: the plugin's editor (window sized to it) or the correction page.
     void update()
     {
-        const bool plug = proc.editorTab == 0, overlay = browser.isVisible() || macros.isVisible();
+        const bool plug = proc.editorTab == 0;
         for (int i = 0; i < 2; ++i)
             tabs[i].setToggleState (i == proc.editorTab, dontSendNotification);
         for (auto* c : correctionParts)
@@ -891,18 +856,18 @@ private:
             }
         }
         if (ed != nullptr)
-            ed->setVisible (plug && ! overlay); // native plugin windows would cover the overlays
+            ed->setVisible (plug && ! macros.isVisible()); // a native plugin window would cover the overlay
 
         const auto target = corrSize; // setResizeLimits re-lays out and would overwrite it
         if (plug && ed != nullptr)
         {
-            const int w = jmax (ed->getWidth(), 760), h = topH + jmax (ed->getHeight(), 420);
+            const int w = sideW + jmax (ed->getWidth(), 640), h = jmax (topH + ed->getHeight(), 560);
             setResizeLimits (w, h, w, h); // ponytail: fixed to the plugin's size; follow resizable plugins if asked
             setSize (w, h);
         }
         else
         {
-            setResizeLimits (1080, 640, 2400, 1500);
+            setResizeLimits (1000, 680, 2400, 1500);
             setSize (target.x, target.y);
         }
         resized();
@@ -915,48 +880,52 @@ private:
             update();
     }
 
-    void layoutStrip (Rectangle<int> r)
+    void layoutCorrection (Rectangle<int> r)
     {
-        strip = r.removeFromBottom (168).reduced (16, 12);
-        display.setBounds (r.reduced (16, 0).withTrimmedTop (12));
+        status = r.removeFromBottom (44 + gap).withTrimmedBottom (gap);
+        r.removeFromBottom (gap);
+        strip = r.removeFromTop (112);
+        r.removeFromTop (gap);
+        display.setBounds (r);
 
         captions.clear();
         dividers.clear();
-        auto s = strip.reduced (18, 14);
+        auto s = strip.reduced (14, 10);
         auto section = [&] (int w, const String& caption)
         {
             auto c = s.removeFromLeft (w);
             captions.push_back ({ c.removeFromTop (16), caption });
             c.removeFromTop (6);
-            s.removeFromLeft (16);
-            dividers.push_back (s.getX() - 8);
+            s.removeFromLeft (24);
+            dividers.push_back (s.getX() - 12);
             return c;
         };
-        auto c0 = section (230, "1 · MEDIDA"_u);
+        const int extra = jmax (0, s.getWidth() - 730); // wider windows: give it to the first two sections
+        auto c0 = section (200 + extra / 2, "1 · MEDIDA"_u);
         mixBox.setBounds (c0.removeFromTop (28));
-        c0.removeFromTop (10);
-        auto row = c0.removeFromTop (30);
-        methodBox.setBounds (row.removeFromLeft (122));
-        row.removeFromLeft (8);
-        learnBtn.setBounds (row);
+        c0.removeFromTop (6);
+        auto row = c0.removeFromTop (28);
+        learnBtn.setBounds (row.removeFromRight (84));
+        row.removeFromRight (6);
+        methodBox.setBounds (row);
 
-        auto c1 = section (260, "2 · CORRECCIÓN"_u);
-        mode.setBounds (c1.removeFromTop (30));
-        c1.removeFromTop (10);
-        lengthBox.setBounds (c1.removeFromLeft (96).removeFromTop (28));
-        c1.removeFromLeft (8);
-        gainMode.setBounds (c1.removeFromTop (28));
+        auto c1 = section (190 + extra / 2, "2 · CORRECCIÓN"_u);
+        mode.setBounds (c1.removeFromTop (28));
+        c1.removeFromTop (6);
+        row = c1.removeFromTop (28);
+        lengthBox.setBounds (row.removeFromLeft (84));
+        row.removeFromLeft (6);
+        gainMode.setBounds (row);
 
-        auto c2 = section (180, "3 · NIVEL"_u);
-        gmax.setBounds (c2.removeFromLeft (90));
-        trim.setBounds (c2.removeFromLeft (90));
+        auto c2 = section (140, "3 · NIVEL"_u);
+        c2 = c2.withTrimmedTop (-6).withTrimmedBottom (-4);
+        gmax.setBounds (c2.removeFromLeft (70));
+        trim.setBounds (c2);
 
-        auto c3 = section (110, "4 · COMPARAR"_u);
-        ab.setBounds (c3.removeFromTop (30));
-
-        captions.push_back ({ s.removeFromTop (16), "ESTADO" });
-        s.removeFromTop (6);
-        readouts = s;
+        auto c3 = s;
+        captions.push_back ({ c3.removeFromTop (16), "4 · COMPARAR"_u });
+        c3.removeFromTop (6);
+        ab.setBounds (c3.removeFromTop (28));
     }
 
     void changeListenerCallback (ChangeBroadcaster* b) override
@@ -993,21 +962,21 @@ private:
             return;
         if (display.a != proc.analysis)
             display.a = proc.analysis;
-        display.message = browser.isVisible() ? String()
-                        : c == nullptr       ? "Elige un plugin para empezar"
-                        : proc.busy()   ? "Midiendo el plugin…"_u
-                                        : "Elige el parámetro de mix y pulsa Learn (abajo a la izquierda)";
+        display.message = c == nullptr ? "Elige un plugin en la lista de la izquierda"
+                        : proc.busy()  ? "Midiendo el plugin…"_u
+                                       : "Elige el parámetro de mix y pulsa Learn (1 · MEDIDA)"_u;
         display.repaint();
-        repaint (strip);
+        repaint (status);
     }
 
     void refreshChild()
     {
         auto* c = proc.child.get();
-        if (c != nullptr && c != lastChild)
-            browser.setVisible (false);
-        lastChild = c;
-        pluginBtn.setButtonText (c ? c->getName() + "   ▾"_u : "Elegir plugin…"_u);
+        auto name = c ? c->getName().toUpperCase() : String();
+        if (name.length() > 14)
+            name = name.substring (0, 13).trimEnd() + "…"_u; // keeps room for the status pill
+        tabs[0].setButtonText (c ? "PLUG-IN  ·  "_u + name : String ("PLUG-IN"));
+        browser.list.repaint();
 
         mixBox.clear (dontSendNotification);
         const int autoIdx = c ? autoMixParam (*c) : -1;

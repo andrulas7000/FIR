@@ -25,11 +25,12 @@ Le pone a su plugin hijo un filtro FIR delante para anular la distorsión de fas
   - Analyze: diseña el FIR, mide la ganancia con ruido rosa y cuadrada, y genera los datos de verificación.
 - [src/Plugin.cpp](src/Plugin.cpp): host compartido (formatos, lista y escáner fuera de proceso) y procesador. Al final incluye `Ui.h`.
 - [src/Ui.h](src/Ui.h): el editor.
-  - Dos pestañas: PLUG-IN incrusta el editor del hijo (lo posee el procesador, `childEditor`, para que muera antes que el hijo; la ventana toma su tamaño y se oculta bajo los overlays porque es nativa); CORRECCIÓN es medida + corrección, numerada 1–4 de izquierda a derecha.
-  - Paleta marrón/roja: corregido = rojo (`accent`), plugin solo = ámbar, original = gris cálido.
+  - `Browser` fijo a la izquierda (`sideW`) en las dos pestañas. A la derecha, la barra superior (wordmark, pestañas, píldora, Macros) y debajo el contenido.
+  - Dos pestañas: PLUG-IN incrusta el editor del hijo a la derecha de la lista (lo posee el procesador, `childEditor`, para que muera antes que el hijo; la ventana toma su tamaño y se oculta bajo el overlay de Macros porque es nativa); CORRECCIÓN tiene una caja de controles numerada 1–4, las tres gráficas y una barra de estado.
+  - Paleta marrón desaturada (diseño en Figma, frame "FIR — mezcla v0 + UX actual (marrón)"): corregido = rojo (`accent`), plugin solo = ámbar, original = gris cálido.
   - `Look` (LookAndFeel), `Segmented` (botones ligados a un parámetro de tipo choice), `Knob`, `Pill` (estado con tooltip).
-  - `Display`: onda, fase o group delay.
-  - Overlays `Browser` y `Macros`.
+  - `Display`: onda arriba con la leyenda en la esquina; fase y group delay abajo, a la vez.
+  - Overlay `Macros`.
   - Los literales con acentos llevan `_u`.
 - [LICENSE](LICENSE): GPLv3 (texto oficial de gnu.org, sin tocar), compatible con JUCE bajo AGPLv3. El repo es público: nada de datos personales ni rutas locales.
 - [scanner/Scanner.cpp](scanner/Scanner.cpp): ejecutable que escanea un archivo y escribe XML.

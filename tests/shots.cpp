@@ -85,7 +85,6 @@ int main (int argc, char* argv[])
     setParam (*proc, "mode", (float) pl::fullInverse);
     setParam (*proc, "gmax", 3.0f); // below the EQ's -4.8 dB cut, so the regularised zone shows
     learnAndWait (*proc);
-    ed.showView (1);
     shot (ed, dir.getChildFile ("eq-modo-c.png"));
 
     base.reset();
