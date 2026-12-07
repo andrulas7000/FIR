@@ -23,8 +23,17 @@ int main (int argc, char* argv[])
     if (found.isEmpty())
         return std::printf ("no plugin in %s\n", argv[1]), 3;
 
+    int pick = 0; // FIR_PICK=<name> chooses one plugin inside a shell (WaveShell)
+    const auto want = SystemStats::getEnvironmentVariable ("FIR_PICK", {});
+    for (int i = 0; i < found.size() && want.isNotEmpty(); ++i)
+        if (want == "?")
+            std::printf ("  %s\n", found[i]->name.toRawUTF8());
+        else if (found[i]->name.equalsIgnoreCase (want))
+            pick = i;
+    if (want == "?")
+        return 0;
     String err;
-    auto p = formats.createPluginInstance (*found[0], 48000, 512, err);
+    auto p = formats.createPluginInstance (*found[pick], 48000, 512, err);
     if (p == nullptr)
         return std::printf ("load failed: %s\n", err.toRawUTF8()), 4;
     const int mix = argc > 2 && String (argv[2]) == "none" ? -1 : autoMixParam (*p);
@@ -53,6 +62,7 @@ int main (int argc, char* argv[])
     for (int mode : { pl::off, pl::reverseIr, pl::phaseOnly, pl::fullInverse })
     {
         Settings s;
+        s.length = SystemStats::getEnvironmentVariable ("FIR_N", String (s.length)).getIntValue(); // FIR length to test
         s.mode = mode;
         std::shared_ptr<Analysis> a;
         bool finished = false;
